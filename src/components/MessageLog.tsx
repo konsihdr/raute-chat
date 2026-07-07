@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { EventType, MsgType, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
+import { formatTime, nickColor } from "../format";
+
+interface Props {
+  client: MatrixClient;
+  room: Room;
+}
+
+export function MessageLog({ client, room }: Props) {
+  const logRef = useRef<HTMLDivElement>(null);
+  // true = am unteren Ende "festkleben", solange der Nutzer nicht hochscrollt
+  const stickRef = useRef(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+
+  const events = room.getLiveTimeline().getEvents();
+
+  useEffect(() => {
+    stickRef.current = true;
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [room.roomId]);
+
+  useEffect(() => {
+    const el = logRef.current;
+    if (el && stickRef.current) el.scrollTop = el.scrollHeight;
+  }, [events.length]);
+
+  const onScroll = () => {
+    const el = logRef.current;
+    if (!el) return;
+    stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+  };
+
+  const loadOlder = async () => {
+    setLoadingOlder(true);
+    try {
+      await client.scrollback(room, 50);
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  return (
+    <div className="log" ref={logRef} onScroll={onScroll}>
+      <button className="linkbtn loadolder" onClick={loadOlder} disabled={loadingOlder}>
+        {loadingOlder ? "loading …" : "— load older messages —"}
+      </button>
+      {events.map((ev) => {
+        const line = renderEvent(ev, room, client);
+        if (!line) return null;
+        return (
+          <div key={ev.getId() ?? `${ev.getTs()}-${ev.getSender()}`} className={`line ${line.className}`}>
+            <span className="ts">{formatTime(ev.getTs())}</span> {line.body}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Übersetzt ein Matrix-Event in eine IRC-Zeile:
+ *   <nick> text        normale Nachricht
+ *   * nick text        /me-Action
+ *   -nick- text        Notice (Bots)
+ *   --> / <--          Join / Leave
+ *   ***                Status (Topic, Umbenennung, …)
+ * null = Event wird nicht angezeigt.
+ */
+function renderEvent(
+  ev: MatrixEvent,
+  room: Room,
+  client: MatrixClient,
+): { className: string; body: ReactNode } | null {
+  if (ev.isRedacted()) return null;
+
+  const type = ev.getType();
+  const sender = ev.getSender() ?? "?";
+  const nick = room.getMember(sender)?.name ?? sender;
+  const color = nickColor(sender);
+
+  if (type === EventType.RoomMessage) {
+    const content = ev.getContent();
+    const body = String(content.body ?? "");
+    switch (content.msgtype) {
+      case MsgType.Emote:
+        return {
+          className: "action",
+          body: (
+            <>
+              <span style={{ color }}>{`* ${nick}`}</span> {body}
+            </>
+          ),
+        };
+      case MsgType.Notice:
+        return {
+          className: "notice",
+          body: (
+            <>
+              -<span style={{ color }}>{nick}</span>- {body}
+            </>
+          ),
+        };
+      case MsgType.Image:
+      case MsgType.File:
+      case MsgType.Video:
+      case MsgType.Audio: {
+        const kind = String(content.msgtype).replace("m.", "");
+        const url = typeof content.url === "string" ? client.mxcUrlToHttp(content.url) : null;
+        const label = `[${kind}: ${body || "attachment"}]`;
+        return {
+          className: "msg",
+          body: (
+            <>
+              <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
+              {url ? (
+                <a href={url} target="_blank" rel="noreferrer">
+                  {label}
+                </a>
+              ) : (
+                <span className="dim">{label}</span>
+              )}
+            </>
+          ),
+        };
+      }
+      default:
+        return {
+          className: "msg",
+          body: (
+            <>
+              <span className="nick" style={{ color }}>{`<${nick}>`}</span> {body}
+            </>
+          ),
+        };
+    }
+  }
+
+  if (type === EventType.RoomMessageEncrypted) {
+    return {
+      className: "system dim",
+      body: <>{`-!- encrypted message from ${nick} (E2EE support coming soon)`}</>,
+    };
+  }
+
+  if (type === EventType.RoomMember) {
+    const content = ev.getContent();
+    const prev = ev.getPrevContent();
+    const target = (content.displayname as string | undefined) ?? ev.getStateKey() ?? "?";
+    if (content.membership === "join") {
+      if (prev.membership === "join") {
+        if (prev.displayname && content.displayname && prev.displayname !== content.displayname) {
+          return {
+            className: "system",
+            body: <>{`*** ${prev.displayname} is now known as ${content.displayname}`}</>,
+          };
+        }
+        return null; // z.B. Avatar-Wechsel — im IRC-Log uninteressant
+      }
+      return { className: "system join", body: <>{`--> ${target} has joined`}</> };
+    }
+    if (content.membership === "leave") {
+      const left = (prev.displayname as string | undefined) ?? ev.getStateKey() ?? "?";
+      if (sender === ev.getStateKey()) {
+        return { className: "system part", body: <>{`<-- ${left} has left`}</> };
+      }
+      return { className: "system part", body: <>{`<-- ${left} was removed by ${nick}`}</> };
+    }
+    if (content.membership === "ban") {
+      return { className: "system part", body: <>{`<-- ${target} was banned by ${nick}`}</> };
+    }
+    if (content.membership === "invite") {
+      return { className: "system", body: <>{`*** ${nick} invited ${target}`}</> };
+    }
+    return null;
+  }
+
+  if (type === EventType.RoomTopic) {
+    return {
+      className: "system",
+      body: <>{`*** ${nick} has set the topic to: ${String(ev.getContent().topic ?? "")}`}</>,
+    };
+  }
+
+  if (type === EventType.RoomName) {
+    return {
+      className: "system",
+      body: <>{`*** ${nick} has renamed the room to: ${String(ev.getContent().name ?? "")}`}</>,
+    };
+  }
+
+  if (type === EventType.RoomCreate) {
+    return { className: "system dim", body: <>{`*** ${nick} created the room`}</> };
+  }
+
+  return null;
+}

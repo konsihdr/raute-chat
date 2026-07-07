@@ -1,0 +1,296 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ClientEvent, EventType, RoomEvent, type MatrixClient } from "matrix-js-sdk";
+import { loadConfig, type AppConfig } from "./config";
+import {
+  clearSession,
+  createMatrixClient,
+  errorMessage,
+  loadSession,
+  loginWithPassword,
+  saveSession,
+  type Session,
+} from "./matrix";
+import { roomLabel } from "./format";
+import { LoginScreen } from "./components/LoginScreen";
+import { RoomList } from "./components/RoomList";
+import { MessageLog } from "./components/MessageLog";
+import { InputBar } from "./components/InputBar";
+
+type Phase = "boot" | "login" | "connecting" | "ready";
+
+export default function App() {
+  const [phase, setPhase] = useState<Phase>("boot");
+  const [config, setConfig] = useState<AppConfig>({});
+  const [client, setClient] = useState<MatrixClient | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [syncState, setSyncState] = useState("connecting");
+  const [flash, setFlash] = useState<string | null>(null);
+
+  // Das SDK hält den Zustand (Räume, Timelines) selbst; wir lesen ihn beim
+  // Rendern direkt aus dem Client und stoßen bei Events nur ein Re-Render an.
+  const [, setTick] = useState(0);
+  const bump = useCallback(() => setTick((t) => t + 1), []);
+
+  const bootedRef = useRef(false);
+  const defaultRoomRef = useRef<string | undefined>(undefined);
+  const lastReceiptRef = useRef<string | null>(null);
+
+  const connect = useCallback(
+    (session: Session) => {
+      setPhase("connecting");
+      const c = createMatrixClient(session);
+      c.on(ClientEvent.Sync, (state) => {
+        setSyncState(String(state).toLowerCase());
+        if (String(state) === "PREPARED") setPhase("ready");
+        bump();
+      });
+      c.on(RoomEvent.Timeline, bump);
+      c.on(RoomEvent.Name, bump);
+      c.on(RoomEvent.Receipt, bump);
+      c.on(RoomEvent.MyMembership, bump);
+      c.on(ClientEvent.Room, bump);
+      setClient(c);
+      void c.startClient({ initialSyncLimit: 50 });
+    },
+    [bump],
+  );
+
+  useEffect(() => {
+    if (bootedRef.current) return;
+    bootedRef.current = true;
+    void (async () => {
+      const cfg = await loadConfig();
+      setConfig(cfg);
+      defaultRoomRef.current = cfg.defaultRoom;
+
+      // Reihenfolge: gespeicherte Session (Access-Token) vor dem
+      // vorkonfigurierten Passwort-Login — so loggen wir uns nicht
+      // bei jedem Seitenaufruf neu ein.
+      const existing = loadSession();
+      if (existing) {
+        connect(existing);
+        return;
+      }
+      if (cfg.autoLogin && cfg.homeserverUrl && cfg.userId && cfg.password) {
+        try {
+          const s = await loginWithPassword(cfg.homeserverUrl, cfg.userId, cfg.password);
+          saveSession(s);
+          connect(s);
+          return;
+        } catch (e) {
+          setLoginError(`auto-login failed: ${errorMessage(e)}`);
+        }
+      }
+      setPhase("login");
+    })();
+  }, [connect]);
+
+  // Nach dem ersten Sync den Default-Raum (aus der Config) oder den ersten
+  // Raum auswählen. Läuft bei jedem Render, weil Räume erst nach und nach
+  // aus dem Sync auftauchen.
+  useEffect(() => {
+    if (phase !== "ready" || !client || selectedRoomId) return;
+    const rooms = client.getRooms().filter((r) => r.getMyMembership() === "join");
+    if (rooms.length === 0) return;
+    const wanted = defaultRoomRef.current;
+    const match = wanted
+      ? rooms.find((r) => r.roomId === wanted || r.getCanonicalAlias() === wanted)
+      : undefined;
+    const fallback = [...rooms].sort((a, b) => roomLabel(a).localeCompare(roomLabel(b)))[0];
+    setSelectedRoomId((match ?? fallback).roomId);
+  });
+
+  // Lesebestätigung für die letzte sichtbare Nachricht des aktiven Raums,
+  // damit die Unread-Zähler (auch auf anderen Geräten) stimmen.
+  useEffect(() => {
+    if (phase !== "ready" || !client || !selectedRoomId) return;
+    const room = client.getRoom(selectedRoomId);
+    const events = room?.getLiveTimeline().getEvents() ?? [];
+    const last = events[events.length - 1];
+    if (!last || last.getId() === lastReceiptRef.current) return;
+    lastReceiptRef.current = last.getId() ?? null;
+    client.sendReadReceipt(last).catch(() => {});
+  });
+
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 6000);
+    return () => clearTimeout(t);
+  }, [flash]);
+
+  const handleLogin = async (homeserver: string, user: string, password: string) => {
+    setLoginError(null);
+    try {
+      const s = await loginWithPassword(homeserver, user, password);
+      saveSession(s);
+      connect(s);
+    } catch (e) {
+      setLoginError(errorMessage(e));
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await client?.logout(true);
+    } catch {
+      // Token evtl. schon ungültig — Session lokal trotzdem verwerfen
+    }
+    clearSession();
+    location.reload();
+  };
+
+  const runCommand = async (input: string) => {
+    if (!client) return;
+    const [cmd, ...rest] = input.split(" ");
+    const arg = rest.join(" ").trim();
+    switch (cmd.toLowerCase()) {
+      case "join": {
+        if (!arg) return setFlash("usage: /join #room:server");
+        const room = await client.joinRoom(arg);
+        setSelectedRoomId(room.roomId);
+        break;
+      }
+      case "part":
+      case "leave": {
+        if (!selectedRoomId) return;
+        await client.leave(selectedRoomId);
+        setSelectedRoomId(null);
+        break;
+      }
+      case "me": {
+        if (selectedRoomId && arg) await client.sendEmoteMessage(selectedRoomId, arg);
+        break;
+      }
+      case "topic": {
+        if (!selectedRoomId) return;
+        if (!arg) {
+          const room = client.getRoom(selectedRoomId);
+          const topic = room?.currentState.getStateEvents(EventType.RoomTopic, "")?.getContent().topic;
+          return setFlash(topic ? `topic: ${topic}` : "no topic set");
+        }
+        await client.sendStateEvent(selectedRoomId, EventType.RoomTopic, { topic: arg }, "");
+        break;
+      }
+      case "nick": {
+        if (!arg) return setFlash("usage: /nick <name>");
+        await client.setDisplayName(arg);
+        setFlash(`you are now known as ${arg}`);
+        break;
+      }
+      case "shrug": {
+        if (selectedRoomId) await client.sendTextMessage(selectedRoomId, `¯\\_(ツ)_/¯ ${arg}`.trimEnd());
+        break;
+      }
+      case "help":
+        setFlash("commands: /join /leave /me /topic /nick /shrug /help");
+        break;
+      default:
+        setFlash(`unknown command: /${cmd} (try /help)`);
+    }
+  };
+
+  const handleSend = async (raw: string) => {
+    if (!client) return;
+    const text = raw.trimEnd();
+    if (!text) return;
+    try {
+      if (text.startsWith("//")) {
+        // IRC-Konvention: "//foo" schickt "/foo" als normalen Text
+        if (selectedRoomId) await client.sendTextMessage(selectedRoomId, text.slice(1));
+      } else if (text.startsWith("/")) {
+        await runCommand(text.slice(1));
+      } else if (selectedRoomId) {
+        await client.sendTextMessage(selectedRoomId, text);
+      }
+    } catch (e) {
+      setFlash(errorMessage(e));
+    }
+  };
+
+  if (phase === "boot" || phase === "connecting") {
+    return (
+      <div className="app centered">
+        <div className="boot">
+          <div className="logintitle">*** MatrixClient ***</div>
+          <p className="dim">
+            {phase === "boot" ? "loading configuration …" : "connecting & syncing …"}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "login" || !client) {
+    return <LoginScreen config={config} error={loginError} onLogin={handleLogin} />;
+  }
+
+  const rooms = client.getRooms();
+  const selectedRoom = selectedRoomId ? client.getRoom(selectedRoomId) : null;
+  const me = client.getUserId() ?? "";
+  const nick =
+    selectedRoom?.getMember(me)?.name ??
+    client.getUser(me)?.displayName ??
+    me.split(":")[0].replace("@", "");
+  const topic = selectedRoom?.currentState
+    .getStateEvents(EventType.RoomTopic, "")
+    ?.getContent().topic as string | undefined;
+
+  return (
+    <div className="app">
+      <header className="statusbar">
+        <span className="chunk">[{new URL(client.baseUrl).host}]</span>
+        <span className="chunk">[{me}]</span>
+        {syncState !== "syncing" && syncState !== "prepared" && (
+          <span className="chunk warn">[sync: {syncState}]</span>
+        )}
+        {flash && <span className="chunk flash">-!- {flash}</span>}
+        <span className="spacer" />
+        <button className="linkbtn" onClick={handleLogout}>
+          logout
+        </button>
+      </header>
+      <div className="main">
+        <RoomList
+          rooms={rooms}
+          selectedRoomId={selectedRoomId}
+          onSelect={setSelectedRoomId}
+          onAcceptInvite={async (roomId) => {
+            try {
+              await client.joinRoom(roomId);
+              setSelectedRoomId(roomId);
+            } catch (e) {
+              setFlash(errorMessage(e));
+            }
+          }}
+        />
+        <section className="chat">
+          <div className="topicbar">
+            {selectedRoom ? (
+              <>
+                <span className="roomname">{roomLabel(selectedRoom)}</span>
+                {topic && <span className="topic"> | {topic}</span>}
+              </>
+            ) : (
+              <span className="dim">no room selected</span>
+            )}
+          </div>
+          {selectedRoom ? (
+            <MessageLog client={client} room={selectedRoom} />
+          ) : (
+            <div className="log">
+              <div className="line system dim">
+                *** Welcome to MatrixClient. Join a room with /join #room:server
+              </div>
+            </div>
+          )}
+          <InputBar
+            nick={nick}
+            roomLabel={selectedRoom ? roomLabel(selectedRoom) : null}
+            onSend={handleSend}
+          />
+        </section>
+      </div>
+    </div>
+  );
+}
