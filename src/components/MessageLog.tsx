@@ -2,14 +2,16 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { EventType, MsgType, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
 import { formatTime, nickColor } from "../format";
 import type { MediaContent } from "../media";
+import type { Settings } from "../settings";
 import { MediaLink, MxcImage } from "./MxcMedia";
 
 interface Props {
   client: MatrixClient;
   room: Room;
+  settings: Settings;
 }
 
-export function MessageLog({ client, room }: Props) {
+export function MessageLog({ client, room, settings }: Props) {
   const logRef = useRef<HTMLDivElement>(null);
   // true = am unteren Ende "festkleben", solange der Nutzer nicht hochscrollt
   const stickRef = useRef(true);
@@ -49,7 +51,7 @@ export function MessageLog({ client, room }: Props) {
         {loadingOlder ? "loading …" : "— load older messages —"}
       </button>
       {events.map((ev) => {
-        const line = renderEvent(ev, room, client);
+        const line = renderEvent(ev, room, client, settings);
         if (!line) return null;
         return (
           <div key={ev.getId() ?? `${ev.getTs()}-${ev.getSender()}`} className={`line ${line.className}`}>
@@ -74,6 +76,7 @@ function renderEvent(
   ev: MatrixEvent,
   room: Room,
   client: MatrixClient,
+  settings: Settings,
 ): { className: string; body: ReactNode } | null {
   if (ev.isRedacted()) return null;
 
@@ -125,7 +128,11 @@ function renderEvent(
           body: (
             <>
               <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
-              <MxcImage client={client} content={content as MediaContent} />
+              {settings.inlineImages ? (
+                <MxcImage client={client} content={content as MediaContent} />
+              ) : (
+                <MediaLink client={client} content={content as MediaContent} label={`[image: ${body || "attachment"}]`} />
+              )}
             </>
           ),
         };
@@ -156,18 +163,24 @@ function renderEvent(
   }
 
   if (type === EventType.Sticker) {
+    const content = ev.getContent() as MediaContent;
     return {
       className: "msg",
       body: (
         <>
           <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
-          <MxcImage client={client} content={ev.getContent() as MediaContent} />
+          {settings.inlineImages ? (
+            <MxcImage client={client} content={content} />
+          ) : (
+            <MediaLink client={client} content={content} label={`[sticker: ${content.body || "sticker"}]`} />
+          )}
         </>
       ),
     };
   }
 
   if (type === EventType.RoomMember) {
+    if (!settings.showMembershipEvents) return null;
     const content = ev.getContent();
     const prev = ev.getPrevContent();
     const target = (content.displayname as string | undefined) ?? ev.getStateKey() ?? "?";

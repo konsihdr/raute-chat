@@ -13,6 +13,8 @@ import {
 } from "./matrix";
 import { roomLabel } from "./format";
 import { sendFile } from "./media";
+import { FONT_SIZES, loadSettings, saveSettings, type Settings } from "./settings";
+import { SettingsPanel } from "./components/SettingsPanel";
 import { LoginScreen } from "./components/LoginScreen";
 import { RoomList } from "./components/RoomList";
 import { MessageLog } from "./components/MessageLog";
@@ -30,6 +32,8 @@ export default function App() {
   const [syncState, setSyncState] = useState("connecting");
   const [flash, setFlash] = useState<string | null>(null);
   const [verification, setVerification] = useState<VerificationRequest | null>(null);
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const [showSettings, setShowSettings] = useState(false);
 
   // Das SDK hält den Zustand (Räume, Timelines) selbst; wir lesen ihn beim
   // Rendern direkt aus dem Client und stoßen bei Events nur ein Re-Render an.
@@ -40,6 +44,22 @@ export default function App() {
   const defaultRoomRef = useRef<string | undefined>(undefined);
   const lastReceiptRef = useRef<string | null>(null);
 
+  // Refs für Event-Listener, die den jeweils aktuellen Wert brauchen,
+  // ohne dass connect() neu erzeugt werden muss
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const selectedRoomIdRef = useRef<string | null>(null);
+  selectedRoomIdRef.current = selectedRoomId;
+
+  const updateSettings = useCallback((next: Settings) => {
+    setSettings(next);
+    saveSettings(next);
+  }, []);
+
+  useEffect(() => {
+    document.body.style.fontSize = FONT_SIZES[settings.fontSize];
+  }, [settings.fontSize]);
+
   const connect = useCallback(
     (session: Session) => {
       setPhase("connecting");
@@ -49,7 +69,29 @@ export default function App() {
         if (String(state) === "PREPARED") setPhase("ready");
         bump();
       });
-      c.on(RoomEvent.Timeline, bump);
+      c.on(RoomEvent.Timeline, (ev, room, toStartOfTimeline, _removed, data) => {
+        bump();
+        // Desktop-Benachrichtigung nach Push-Regeln (Mentions, DMs, …),
+        // aber nicht für den gerade aktiven, fokussierten Raum
+        if (!room || toStartOfTimeline || !data.liveEvent) return;
+        const s = settingsRef.current;
+        if (!s.desktopNotifications) return;
+        if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+        if (ev.getSender() === c.getUserId()) return;
+        if (!c.getPushActionsForEvent(ev)?.notify) return;
+        if (room.roomId === selectedRoomIdRef.current && document.hasFocus()) return;
+        const nick = room.getMember(ev.getSender() ?? "")?.name ?? ev.getSender() ?? "?";
+        const body = typeof ev.getContent().body === "string" ? String(ev.getContent().body) : "new message";
+        const notification = new Notification(roomLabel(room), {
+          body: `<${nick}> ${body}`,
+          tag: room.roomId,
+        });
+        notification.onclick = () => {
+          window.focus();
+          setSelectedRoomId(room.roomId);
+          notification.close();
+        };
+      });
       c.on(RoomEvent.Name, bump);
       c.on(RoomEvent.Receipt, bump);
       c.on(RoomEvent.MyMembership, bump);
@@ -241,8 +283,11 @@ export default function App() {
         setVerification(req);
         break;
       }
+      case "settings":
+        setShowSettings(true);
+        break;
       case "help":
-        setFlash("commands: /join /leave /me /topic /nick /verify /shrug /help");
+        setFlash("commands: /join /leave /me /topic /nick /verify /settings /shrug /help");
         break;
       default:
         setFlash(`unknown command: /${cmd} (try /help)`);
@@ -320,6 +365,9 @@ export default function App() {
         )}
         {flash && <span className="chunk flash">-!- {flash}</span>}
         <span className="spacer" />
+        <button className="linkbtn" onClick={() => setShowSettings(true)}>
+          settings
+        </button>
         <button className="linkbtn" onClick={handleLogout}>
           logout
         </button>
@@ -367,7 +415,7 @@ export default function App() {
             )}
           </div>
           {selectedRoom ? (
-            <MessageLog client={client} room={selectedRoom} />
+            <MessageLog client={client} room={selectedRoom} settings={settings} />
           ) : (
             <div className="log">
               <div className="line system dim">
@@ -383,6 +431,19 @@ export default function App() {
           />
         </section>
       </div>
+      {showSettings && (
+        <SettingsPanel
+          client={client}
+          settings={settings}
+          onChange={updateSettings}
+          onVerify={(req) => {
+            // Panel schließen, damit das Verifikations-Banner sichtbar wird
+            setVerification(req);
+            setShowSettings(false);
+          }}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
     </div>
   );
 }

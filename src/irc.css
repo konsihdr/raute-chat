@@ -332,6 +332,141 @@ button.roomlist-header:hover {
   caret-color: var(--accent);
 }
 
+/* --- Settings-Overlay (Element-artig: Tabs links, Inhalt rechts) --- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.settings {
+  display: flex;
+  width: min(720px, 94vw);
+  height: min(500px, 88vh);
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+}
+
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  width: 160px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  padding: 8px 0;
+}
+
+.settings-title {
+  color: var(--accent);
+  padding: 4px 12px 10px;
+}
+
+.settings-tab {
+  background: none;
+  border: none;
+  color: var(--dim);
+  font: inherit;
+  text-align: left;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.settings-tab:hover {
+  color: var(--fg);
+}
+
+.settings-tab.active {
+  background: var(--sel-bg);
+  color: var(--fg);
+}
+
+.settings-content {
+  flex: 1;
+  padding: 14px 18px;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.settings-content h3 {
+  margin: 0 0 12px;
+  font-size: inherit;
+  color: var(--accent);
+}
+
+.setting-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.setting-label {
+  width: 110px;
+  flex-shrink: 0;
+  color: var(--dim);
+  text-align: right;
+}
+
+.settings-content input[type="text"],
+.settings-content input:not([type]),
+.settings-content select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  font: inherit;
+  padding: 2px 6px;
+  outline: none;
+}
+
+.settings-content input:focus,
+.settings-content select:focus {
+  border-color: var(--accent);
+}
+
+.setting-status {
+  color: var(--warn);
+  margin: 10px 0;
+}
+
+.avatar-img {
+  height: 40px;
+  width: 40px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+
+.devicelist {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.devicerow {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 2px 0;
+  flex-wrap: wrap;
+}
+
+.dev-ok {
+  color: var(--accent);
+}
+
+.dev-warn {
+  color: var(--error);
+}
+
+.dev-name {
+  min-width: 160px;
+}
+
 /* --- Login --- */
 
 .loginbox,

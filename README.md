@@ -35,8 +35,17 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
   - Nachrichten als Zeilen: `<nick> text`, `* nick action` (/me),
     `-nick- text` (Notices), `--> joined` / `<-- left`, `*** topic …`
   - stabile Nickfarben (Hash der Matrix-ID), Statusleiste im irssi-Blau
+- **Einstellungen** (`/settings` oder Klick in der Statusleiste),
+  Element-artig mit Tabs, gespeichert in localStorage:
+  - *account*: Anzeigename und Avatar ändern
+  - *appearance*: Schriftgröße, Inline-Bilder aus (nur Links),
+    Join/Leave-Zeilen ausblenden (gegen Bridge-Spam)
+  - *notifications*: Desktop-Benachrichtigungen nach den eigenen
+    Matrix-Push-Regeln (Mentions, DMs), Klick springt in den Raum
+  - *sessions*: Geräteliste mit Verifikationsstatus (✔/✘), Verifikation
+    direkt anstoßen, Session umbenennen, Key-Backup-Status + Restore
 - Slash-Kommandos: `/join` `/leave` `/me` `/topic` `/nick` `/verify`
-  `/shrug` `/help` (`//text` schickt einen mit `/` beginnenden Text)
+  `/settings` `/shrug` `/help` (`//text` schickt einen mit `/` beginnenden Text)
 - Lesebestätigungen, Scrollback (ältere Nachrichten nachladen),
   Auto-Scroll nur solange man unten ist
 
@@ -50,8 +59,8 @@ und auf 240px Höhe verkleinert angezeigt. Geplant:
    Server-Thumbnails, dort ggf. die mitgeschickten verschlüsselten
    `info.thumbnail_file` der Bridges nutzen
 2. **Lightbox** statt neuem Tab (Zoom, Pfeiltasten durch die Bilder)
-3. **Config-Schalter** `inlineImages: false` für IRC-Puristen bzw.
-   schmale Leitungen (dann nur Links wie bei Dateien)
+3. ~~Schalter für Inline-Bilder~~ → gibt es jetzt in `/settings`
+   (appearance → inline images)
 4. Optionales Verkleinern vor dem Upload
 
 ## Plan: Voice
@@ -73,10 +82,11 @@ Zwei Stufen, beide brauchen serverseitig Vorbereitung:
 - [x] E2EE (Rust-Crypto, SAS-Verifikation, Key-Backup-Restore)
 - [x] Datei-/Bild-Upload, Inline-Vorschau, authentifizierte Medien
 - [x] Spaces (Sidebar-Gruppierung), Mentions-Hervorhebung
-- [ ] Server-Thumbnails, Lightbox, `inlineImages`-Schalter (s. Plan oben)
+- [x] Einstellungen (`/settings`): Profil, Darstellung, Sessions/Geräte
+- [x] Desktop-Benachrichtigungen (Push-Regeln, abschaltbar)
+- [ ] Server-Thumbnails, Lightbox (s. Plan oben)
 - [ ] Tipp-Anzeigen, Reaktionen, Antworten/Threads, Nachrichten bearbeiten
 - [ ] Mitgliederliste (IRC: `/names`), Suche
-- [ ] Desktop-Benachrichtigungen
 - [ ] 1:1-Voice (Legacy-VoIP + coturn), dann Element-Call-Widget (s. Plan)
 - [ ] Native Apps via Tauri (Mac/Win/Linux), später Mobile
 
