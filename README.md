@@ -31,6 +31,12 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
   Bridge), Räume ohne Space unter `channels`, DMs unter `queries`.
   Sortierung umschaltbar (Aktivität ↔ a–z), Mentions rot hervorgehoben,
   Einklapp-Zustand und Sortierung werden gespeichert.
+- **Space-Browser** (`[…]` am Space-Header oder `/space [name]`):
+  erkundet die komplette Space-Hierarchie inkl. Subspaces und noch
+  nicht beigetretener Räume — mit Mitgliederzahl, Topic, ★ für
+  empfohlene Räume und direktem `[join]` (nutzt die via-Server aus
+  dem Space, funktioniert also auch für restricted Rooms).
+  Einem neuen Space beitreten: `/join #space:server`.
 - IRC-Oberfläche:
   - Nachrichten als Zeilen: `<nick> text`, `* nick action` (/me),
     `-nick- text` (Notices), `--> joined` / `<-- left`, `*** topic …`
@@ -44,8 +50,9 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
     Matrix-Push-Regeln (Mentions, DMs), Klick springt in den Raum
   - *sessions*: Geräteliste mit Verifikationsstatus (✔/✘), Verifikation
     direkt anstoßen, Session umbenennen, Key-Backup-Status + Restore
-- Slash-Kommandos: `/join` `/leave` `/me` `/topic` `/nick` `/verify`
-  `/settings` `/shrug` `/help` (`//text` schickt einen mit `/` beginnenden Text)
+- Slash-Kommandos: `/join` `/leave` `/me` `/topic` `/nick` `/space`
+  `/verify` `/settings` `/shrug` `/help` (`//text` schickt einen mit `/`
+  beginnenden Text)
 - Lesebestätigungen, Scrollback (ältere Nachrichten nachladen),
   Auto-Scroll nur solange man unten ist
 
@@ -81,7 +88,7 @@ Zwei Stufen, beide brauchen serverseitig Vorbereitung:
 
 - [x] E2EE (Rust-Crypto, SAS-Verifikation, Key-Backup-Restore)
 - [x] Datei-/Bild-Upload, Inline-Vorschau, authentifizierte Medien
-- [x] Spaces (Sidebar-Gruppierung), Mentions-Hervorhebung
+- [x] Spaces (Sidebar-Gruppierung + Hierarchie-Browser), Mentions-Hervorhebung
 - [x] Einstellungen (`/settings`): Profil, Darstellung, Sessions/Geräte
 - [x] Desktop-Benachrichtigungen (Push-Regeln, abschaltbar)
 - [ ] Server-Thumbnails, Lightbox (s. Plan oben)
