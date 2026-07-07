@@ -12,6 +12,7 @@ import {
   type Session,
 } from "./matrix";
 import { roomLabel } from "./format";
+import { sendFile } from "./media";
 import { LoginScreen } from "./components/LoginScreen";
 import { RoomList } from "./components/RoomList";
 import { MessageLog } from "./components/MessageLog";
@@ -246,6 +247,21 @@ export default function App() {
     }
   };
 
+  const handleFiles = async (files: File[]) => {
+    if (!client || !selectedRoomId) return;
+    const room = client.getRoom(selectedRoomId);
+    if (!room) return;
+    for (const file of files) {
+      try {
+        setFlash(`uploading ${file.name || "file"} …`);
+        await sendFile(client, room, file);
+        setFlash(null);
+      } catch (e) {
+        setFlash(`upload failed: ${errorMessage(e)}`);
+      }
+    }
+  };
+
   const handleSend = async (raw: string) => {
     if (!client) return;
     const text = raw.trimEnd();
@@ -327,7 +343,15 @@ export default function App() {
             }
           }}
         />
-        <section className="chat">
+        <section
+          className="chat"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const files = Array.from(e.dataTransfer.files);
+            if (files.length > 0) void handleFiles(files);
+          }}
+        >
           <div className="topicbar">
             {selectedRoom ? (
               <>
@@ -352,6 +376,7 @@ export default function App() {
             nick={nick}
             roomLabel={selectedRoom ? roomLabel(selectedRoom) : null}
             onSend={handleSend}
+            onFiles={(files) => void handleFiles(files)}
           />
         </section>
       </div>

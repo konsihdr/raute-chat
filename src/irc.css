@@ -270,6 +270,18 @@ body {
   color: #61afef;
 }
 
+.inline-image {
+  display: block;
+  max-height: 240px;
+  max-width: min(420px, 100%);
+  margin: 3px 0 4px;
+  border: 1px solid var(--border);
+}
+
+.inputbar .attach {
+  white-space: nowrap;
+}
+
 /* --- Eingabezeile (unten) --- */
 
 .inputbar {

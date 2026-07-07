@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { EventType, MsgType, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
 import { formatTime, nickColor } from "../format";
+import type { MediaContent } from "../media";
+import { MediaLink, MxcImage } from "./MxcMedia";
 
 interface Props {
   client: MatrixClient;
@@ -118,24 +120,25 @@ function renderEvent(
           ),
         };
       case MsgType.Image:
-      case MsgType.File:
-      case MsgType.Video:
-      case MsgType.Audio: {
-        const kind = String(content.msgtype).replace("m.", "");
-        const url = typeof content.url === "string" ? client.mxcUrlToHttp(content.url) : null;
-        const label = `[${kind}: ${body || "attachment"}]`;
         return {
           className: "msg",
           body: (
             <>
               <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
-              {url ? (
-                <a href={url} target="_blank" rel="noreferrer">
-                  {label}
-                </a>
-              ) : (
-                <span className="dim">{label}</span>
-              )}
+              <MxcImage client={client} content={content as MediaContent} />
+            </>
+          ),
+        };
+      case MsgType.File:
+      case MsgType.Video:
+      case MsgType.Audio: {
+        const kind = String(content.msgtype).replace("m.", "");
+        return {
+          className: "msg",
+          body: (
+            <>
+              <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
+              <MediaLink client={client} content={content as MediaContent} label={`[${kind}: ${body || "attachment"}]`} />
             </>
           ),
         };
@@ -150,6 +153,18 @@ function renderEvent(
           ),
         };
     }
+  }
+
+  if (type === EventType.Sticker) {
+    return {
+      className: "msg",
+      body: (
+        <>
+          <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
+          <MxcImage client={client} content={ev.getContent() as MediaContent} />
+        </>
+      ),
+    };
   }
 
   if (type === EventType.RoomMember) {

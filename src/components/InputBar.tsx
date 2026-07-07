@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
 
 interface Props {
   nick: string;
   roomLabel: string | null;
   onSend: (text: string) => void;
+  onFiles: (files: File[]) => void;
 }
 
-export function InputBar({ nick, roomLabel, onSend }: Props) {
+export function InputBar({ nick, roomLabel, onSend, onFiles }: Props) {
   const [value, setValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   // Beim Raumwechsel den Fokus zurück in die Eingabezeile holen
   useEffect(() => {
@@ -23,6 +25,15 @@ export function InputBar({ nick, roomLabel, onSend }: Props) {
     onSend(text);
   };
 
+  // Bilder direkt aus der Zwischenablage hochladen
+  const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const files = Array.from(e.clipboardData.files);
+    if (files.length > 0) {
+      e.preventDefault();
+      onFiles(files);
+    }
+  };
+
   return (
     <form className="inputbar" onSubmit={submit}>
       <span className="prompt">
@@ -32,10 +43,30 @@ export function InputBar({ nick, roomLabel, onSend }: Props) {
         ref={inputRef}
         value={value}
         onChange={(e) => setValue(e.target.value)}
+        onPaste={onPaste}
         placeholder={roomLabel ? "message — /help for commands" : "/join #room:server"}
         autoFocus
         spellCheck={false}
         autoComplete="off"
+      />
+      <button
+        type="button"
+        className="linkbtn attach"
+        title="upload file (or paste/drop an image)"
+        onClick={() => fileRef.current?.click()}
+      >
+        [+file]
+      </button>
+      <input
+        type="file"
+        multiple
+        hidden
+        ref={fileRef}
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          if (files.length > 0) onFiles(files);
+          e.target.value = "";
+        }}
       />
     </form>
   );
