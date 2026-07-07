@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ClientEvent, EventType, RoomEvent, type MatrixClient } from "matrix-js-sdk";
+import { ClientEvent, EventType, MatrixEventEvent, RoomEvent, type MatrixClient } from "matrix-js-sdk";
+import { CryptoEvent, type VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js";
 import { loadConfig, type AppConfig } from "./config";
 import {
   clearSession,
@@ -15,6 +16,7 @@ import { LoginScreen } from "./components/LoginScreen";
 import { RoomList } from "./components/RoomList";
 import { MessageLog } from "./components/MessageLog";
 import { InputBar } from "./components/InputBar";
+import { VerificationPanel } from "./components/VerificationPanel";
 
 type Phase = "boot" | "login" | "connecting" | "ready";
 
@@ -26,6 +28,7 @@ export default function App() {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [syncState, setSyncState] = useState("connecting");
   const [flash, setFlash] = useState<string | null>(null);
+  const [verification, setVerification] = useState<VerificationRequest | null>(null);
 
   // Das SDK hält den Zustand (Räume, Timelines) selbst; wir lesen ihn beim
   // Rendern direkt aus dem Client und stoßen bei Events nur ein Re-Render an.
@@ -50,8 +53,33 @@ export default function App() {
       c.on(RoomEvent.Receipt, bump);
       c.on(RoomEvent.MyMembership, bump);
       c.on(ClientEvent.Room, bump);
+      // Nachträglich entschlüsselte Events neu rendern
+      c.on(MatrixEventEvent.Decrypted, bump);
+      c.on(CryptoEvent.VerificationRequestReceived, (req) => setVerification(req));
+      // Nach der Verifikation gossippt das andere Gerät den Backup-Schlüssel —
+      // sobald er da ist, die Nachrichtenhistorie aus dem Key-Backup holen.
+      c.on(CryptoEvent.KeyBackupDecryptionKeyCached, () => {
+        void (async () => {
+          try {
+            const res = await c.getCrypto()!.restoreKeyBackup();
+            setFlash(`key backup restored: ${res.imported}/${res.total} keys`);
+            bump();
+          } catch (e) {
+            console.warn("key backup restore failed", e);
+          }
+        })();
+      });
       setClient(c);
-      void c.startClient({ initialSyncLimit: 50 });
+      void (async () => {
+        try {
+          await c.initRustCrypto();
+        } catch (e) {
+          // z.B. IndexedDB gesperrt (zweiter Tab) — Client läuft dann unverschlüsselt weiter
+          console.error("initRustCrypto failed", e);
+          setFlash(`encryption unavailable: ${errorMessage(e)}`);
+        }
+        await c.startClient({ initialSyncLimit: 50 });
+      })();
     },
     [bump],
   );
@@ -136,9 +164,30 @@ export default function App() {
     } catch {
       // Token evtl. schon ungültig — Session lokal trotzdem verwerfen
     }
+    try {
+      await client?.clearStores(); // inkl. Crypto-Store, sonst bleiben Schlüssel des alten Geräts liegen
+    } catch {}
     clearSession();
     location.reload();
   };
+
+  const handleVerified = useCallback(() => {
+    setFlash("session verified ✔");
+    // Falls der Backup-Schlüssel schon im Cache ist, direkt restaurieren;
+    // sonst übernimmt der KeyBackupDecryptionKeyCached-Listener.
+    const crypto = client?.getCrypto();
+    if (!crypto) return;
+    void (async () => {
+      try {
+        await crypto.checkKeyBackupAndEnable();
+        const res = await crypto.restoreKeyBackup();
+        setFlash(`key backup restored: ${res.imported}/${res.total} keys`);
+        bump();
+      } catch {
+        // Schlüssel noch nicht da — kommt per Gossip, siehe Listener
+      }
+    })();
+  }, [client, bump]);
 
   const runCommand = async (input: string) => {
     if (!client) return;
@@ -182,8 +231,15 @@ export default function App() {
         if (selectedRoomId) await client.sendTextMessage(selectedRoomId, `¯\\_(ツ)_/¯ ${arg}`.trimEnd());
         break;
       }
+      case "verify": {
+        const crypto = client.getCrypto();
+        if (!crypto) return setFlash("encryption not initialised");
+        const req = await crypto.requestOwnUserVerification();
+        setVerification(req);
+        break;
+      }
       case "help":
-        setFlash("commands: /join /leave /me /topic /nick /shrug /help");
+        setFlash("commands: /join /leave /me /topic /nick /verify /shrug /help");
         break;
       default:
         setFlash(`unknown command: /${cmd} (try /help)`);
@@ -250,6 +306,13 @@ export default function App() {
           logout
         </button>
       </header>
+      {verification && (
+        <VerificationPanel
+          request={verification}
+          onDone={handleVerified}
+          onClose={() => setVerification(null)}
+        />
+      )}
       <div className="main">
         <RoomList
           rooms={rooms}
@@ -269,6 +332,7 @@ export default function App() {
             {selectedRoom ? (
               <>
                 <span className="roomname">{roomLabel(selectedRoom)}</span>
+                {selectedRoom.hasEncryptionStateEvent() && <span className="mode"> [+e]</span>}
                 {topic && <span className="topic"> | {topic}</span>}
               </>
             ) : (

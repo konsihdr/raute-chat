@@ -94,6 +94,38 @@ body {
   color: var(--bar-fg);
 }
 
+/* --- Verifikations-Banner --- */
+
+.verifybar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 8px;
+  background: #3a2f14;
+  color: var(--warn);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.verifybar .linkbtn {
+  color: var(--warn);
+  font-weight: bold;
+}
+
+.sas {
+  display: inline-flex;
+  gap: 10px;
+}
+
+.sasemoji {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.topicbar .mode {
+  color: var(--accent);
+}
+
 /* --- Hauptbereich --- */
 
 .main {

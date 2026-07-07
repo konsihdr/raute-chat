@@ -80,6 +80,21 @@ function renderEvent(
   const nick = room.getMember(sender)?.name ?? sender;
   const color = nickColor(sender);
 
+  // Nach erfolgreicher Entschlüsselung liefert getType() den Klartext-Typ,
+  // die Branches unten greifen dann normal. Hier nur die Fehlerfälle:
+  if (ev.isDecryptionFailure()) {
+    return {
+      className: "system dim",
+      body: <>{`-!- unable to decrypt message from ${nick} (missing keys — try /verify)`}</>,
+    };
+  }
+  if (type === EventType.RoomMessageEncrypted) {
+    return {
+      className: "system dim",
+      body: <>{`-!- decrypting message from ${nick} …`}</>,
+    };
+  }
+
   if (type === EventType.RoomMessage) {
     const content = ev.getContent();
     const body = String(content.body ?? "");
@@ -135,13 +150,6 @@ function renderEvent(
           ),
         };
     }
-  }
-
-  if (type === EventType.RoomMessageEncrypted) {
-    return {
-      className: "system dim",
-      body: <>{`-!- encrypted message from ${nick} (E2EE support coming soon)`}</>,
-    };
   }
 
   if (type === EventType.RoomMember) {
