@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ClientEvent, EventType, MatrixEventEvent, RoomEvent, type MatrixClient } from "matrix-js-sdk";
+import { ClientEvent, EventType, MatrixEventEvent, RoomEvent, type MatrixClient, type Room } from "matrix-js-sdk";
 import { CryptoEvent, type VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js";
 import { loadConfig, type AppConfig } from "./config";
 import {
@@ -15,6 +15,7 @@ import { roomLabel } from "./format";
 import { sendFile } from "./media";
 import { FONT_SIZES, loadSettings, saveSettings, type Settings } from "./settings";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { SpaceBrowser } from "./components/SpaceBrowser";
 import { LoginScreen } from "./components/LoginScreen";
 import { RoomList } from "./components/RoomList";
 import { MessageLog } from "./components/MessageLog";
@@ -34,6 +35,7 @@ export default function App() {
   const [verification, setVerification] = useState<VerificationRequest | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [showSettings, setShowSettings] = useState(false);
+  const [browseSpace, setBrowseSpace] = useState<Room | null>(null);
 
   // Das SDK hält den Zustand (Räume, Timelines) selbst; wir lesen ihn beim
   // Rendern direkt aus dem Client und stoßen bei Events nur ein Re-Render an.
@@ -286,8 +288,28 @@ export default function App() {
       case "settings":
         setShowSettings(true);
         break;
+      case "space":
+      case "spaces": {
+        const spaces = client
+          .getRooms()
+          .filter((r) => r.isSpaceRoom() && r.getMyMembership() === "join");
+        if (spaces.length === 0) return setFlash("you are not in any space — join one with /join #space:server");
+        if (!arg) {
+          if (spaces.length === 1) return setBrowseSpace(spaces[0]);
+          return setFlash(`spaces: ${spaces.map((s) => s.name).join(", ")} — open with /space <name>`);
+        }
+        const match = spaces.find(
+          (s) =>
+            s.roomId === arg ||
+            s.getCanonicalAlias() === arg ||
+            s.name.toLowerCase().includes(arg.toLowerCase()),
+        );
+        if (!match) return setFlash(`no joined space matching "${arg}"`);
+        setBrowseSpace(match);
+        break;
+      }
       case "help":
-        setFlash("commands: /join /leave /me /topic /nick /verify /settings /shrug /help");
+        setFlash("commands: /join /leave /me /topic /nick /space /verify /settings /shrug /help");
         break;
       default:
         setFlash(`unknown command: /${cmd} (try /help)`);
@@ -385,6 +407,7 @@ export default function App() {
           rooms={rooms}
           selectedRoomId={selectedRoomId}
           onSelect={setSelectedRoomId}
+          onBrowseSpace={setBrowseSpace}
           onAcceptInvite={async (roomId) => {
             try {
               await client.joinRoom(roomId);
@@ -431,6 +454,17 @@ export default function App() {
           />
         </section>
       </div>
+      {browseSpace && (
+        <SpaceBrowser
+          client={client}
+          space={browseSpace}
+          onSelectRoom={(roomId) => {
+            setSelectedRoomId(roomId);
+            setBrowseSpace(null);
+          }}
+          onClose={() => setBrowseSpace(null)}
+        />
+      )}
       {showSettings && (
         <SettingsPanel
           client={client}

@@ -8,6 +8,7 @@ interface Props {
   selectedRoomId: string | null;
   onSelect: (roomId: string) => void;
   onAcceptInvite: (roomId: string) => void;
+  onBrowseSpace: (space: Room) => void;
 }
 
 type SortMode = "activity" | "alpha";
@@ -30,7 +31,7 @@ function loadCollapsed(): Set<string> {
  * ohne Space unter "queries". Sektionen sind einklappbar, Sortierung
  * per Klick umschaltbar (Aktivität ↔ Alphabet) — beides bleibt gespeichert.
  */
-export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvite }: Props) {
+export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvite, onBrowseSpace }: Props) {
   const [sort, setSort] = useState<SortMode>(() =>
     localStorage.getItem(SORT_KEY) === "alpha" ? "alpha" : "activity",
   );
@@ -59,10 +60,12 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
   const directContent = client.getAccountData(EventType.Direct)?.getContent() ?? {};
   const dmIds = new Set(Object.values(directContent).flat() as string[]);
 
-  // Space → beigetretene Kind-Räume (über m.space.child-State des Space)
+  // Space → beigetretene Kind-Räume (über m.space.child-State des Space).
+  // Auch Spaces ohne beigetretene Kinder bleiben sichtbar — sonst käme
+  // man nicht an [browse] heran.
   const byId = new Map(joined.map((r) => [r.roomId, r]));
   const inSpace = new Set<string>();
-  const sections: { key: string; label: string; rooms: Room[] }[] = [];
+  const sections: { key: string; label: string; rooms: Room[]; space?: Room }[] = [];
   for (const space of spaces) {
     const children = space.currentState
       .getStateEvents(EventType.SpaceChild)
@@ -70,7 +73,7 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
       .map((ev) => byId.get(ev.getStateKey() ?? ""))
       .filter((r): r is Room => !!r && !r.isSpaceRoom());
     children.forEach((r) => inSpace.add(r.roomId));
-    if (children.length > 0) sections.push({ key: space.roomId, label: space.name, rooms: children });
+    sections.push({ key: space.roomId, label: space.name, rooms: children, space });
   }
 
   const rest = joined.filter((r) => !r.isSpaceRoom() && !inSpace.has(r.roomId));
@@ -91,15 +94,26 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
       </div>
 
       {sections.map((section) => {
-        if (section.rooms.length === 0) return null;
+        if (section.rooms.length === 0 && !section.space) return null;
         const isCollapsed = collapsed.has(section.key);
         const unreadSum = section.rooms.reduce((n, r) => n + (r.getUnreadNotificationCount() ?? 0), 0);
         return (
           <div key={section.key}>
-            <button className="roomlist-header linkbtn" onClick={() => toggleSection(section.key)}>
-              {isCollapsed ? "+" : "−"} {section.label} ({section.rooms.length})
-              {isCollapsed && unreadSum > 0 && <span className="badge">{unreadSum}</span>}
-            </button>
+            <div className="roomlist-headerrow">
+              <button className="roomlist-header linkbtn" onClick={() => toggleSection(section.key)}>
+                {isCollapsed ? "+" : "−"} {section.label} ({section.rooms.length})
+                {isCollapsed && unreadSum > 0 && <span className="badge">{unreadSum}</span>}
+              </button>
+              {section.space && (
+                <button
+                  className="linkbtn browsebtn"
+                  title="browse this space"
+                  onClick={() => onBrowseSpace(section.space!)}
+                >
+                  […]
+                </button>
+              )}
+            </div>
             {!isCollapsed &&
               [...section.rooms].sort(cmp).map((room) => (
                 <RoomItem
