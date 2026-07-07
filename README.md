@@ -16,28 +16,69 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
 - Login per Passwort, danach Session über Access-Token (localStorage) —
   kein Re-Login bei jedem Seitenaufruf
 - Sync über das offizielle `matrix-js-sdk`
+- **E2EE**: Rust-Crypto (`initRustCrypto`), Senden/Empfangen in
+  verschlüsselten Räumen, Geräte-Verifikation per SAS-Emojis
+  (eingehend von anderen Clients oder ausgehend via `/verify`),
+  automatischer Key-Backup-Restore nach der Verifikation.
+  Verschlüsselte Räume zeigen `[+e]` in der Topicleiste.
+- **Bilder & Anhänge**: Inline-Thumbnails für Bilder und Sticker,
+  Download-Links für Dateien/Audio/Video; Upload per `[+file]`-Button,
+  Einfügen aus der Zwischenablage oder Drag & Drop. Funktioniert mit
+  Synapse' authentifizierten Media-Endpoints und mit verschlüsselten
+  Anhängen (matrix-encrypt-attachment) in beide Richtungen.
+- **Sidebar für Bridge-Setups**: Spaces werden wie IRC-Netzwerke als
+  einklappbare Sektionen gruppiert (Bridge-Spaces → eine Sektion pro
+  Bridge), Räume ohne Space unter `channels`, DMs unter `queries`.
+  Sortierung umschaltbar (Aktivität ↔ a–z), Mentions rot hervorgehoben,
+  Einklapp-Zustand und Sortierung werden gespeichert.
 - IRC-Oberfläche:
-  - Raumliste links (`#alias`, Unread-Badges, Einladungen per Klick annehmen)
   - Nachrichten als Zeilen: `<nick> text`, `* nick action` (/me),
     `-nick- text` (Notices), `--> joined` / `<-- left`, `*** topic …`
   - stabile Nickfarben (Hash der Matrix-ID), Statusleiste im irssi-Blau
-- Slash-Kommandos: `/join` `/leave` `/me` `/topic` `/nick` `/shrug` `/help`
-  (`//text` schickt einen mit `/` beginnenden Text)
+- Slash-Kommandos: `/join` `/leave` `/me` `/topic` `/nick` `/verify`
+  `/shrug` `/help` (`//text` schickt einen mit `/` beginnenden Text)
 - Lesebestätigungen, Scrollback (ältere Nachrichten nachladen),
   Auto-Scroll nur solange man unten ist
-- Anhänge (Bilder/Dateien/Audio/Video) als klickbare Links
+
+## Plan: Bilder/Medien (nächste Ausbaustufen)
+
+Aktuell wird das Originalbild geladen (mit Auth-Token, als Blob gecacht)
+und auf 240px Höhe verkleinert angezeigt. Geplant:
+
+1. **Server-Thumbnails** für unverschlüsselte Räume (`/thumbnail`-Endpoint)
+   → spart Bandbreite bei großen Bildern; in E2EE-Räumen gibt es keine
+   Server-Thumbnails, dort ggf. die mitgeschickten verschlüsselten
+   `info.thumbnail_file` der Bridges nutzen
+2. **Lightbox** statt neuem Tab (Zoom, Pfeiltasten durch die Bilder)
+3. **Config-Schalter** `inlineImages: false` für IRC-Puristen bzw.
+   schmale Leitungen (dann nur Links wie bei Dateien)
+4. Optionales Verkleinern vor dem Upload
+
+## Plan: Voice
+
+Zwei Stufen, beide brauchen serverseitig Vorbereitung:
+
+1. **1:1-Anrufe (Legacy-VoIP, `m.call.*`)** — steckt schon im SDK
+   (`createNewMatrixCall`, WebRTC). Voraussetzung: ein TURN-Server
+   (coturn) in der Synapse-Config (`turn_uris`), sonst scheitern Anrufe
+   an NAT. UI-seitig fehlen nur Klingel-Banner + `<audio>`-Element —
+   kompatibel mit Element-Gegenstellen. Das ist der nächste Schritt.
+2. **Gruppen-Calls (MatrixRTC / Element Call)** — braucht zusätzlich
+   einen LiveKit-SFU + JWT-Dienst neben Synapse. Pragmatischer Einstieg:
+   Element Call als eingebettetes Widget öffnen; native MatrixRTC-
+   Integration später, wenn die SDK-Unterstützung stabiler ist.
 
 ## Roadmap
 
-- [ ] **E2EE** über `initRustCrypto()` — das WASM-Modul liegt im Build schon
-      als Lazy-Chunk bereit; verschlüsselte Nachrichten werden bis dahin als
-      Platzhalterzeile angezeigt
-- [ ] Datei-/Bild-Upload, Bild-Inline-Vorschau, authentifizierte Medien
+- [x] E2EE (Rust-Crypto, SAS-Verifikation, Key-Backup-Restore)
+- [x] Datei-/Bild-Upload, Inline-Vorschau, authentifizierte Medien
+- [x] Spaces (Sidebar-Gruppierung), Mentions-Hervorhebung
+- [ ] Server-Thumbnails, Lightbox, `inlineImages`-Schalter (s. Plan oben)
 - [ ] Tipp-Anzeigen, Reaktionen, Antworten/Threads, Nachrichten bearbeiten
-- [ ] Mitgliederliste (IRC: `/names`), Spaces, Suche
-- [ ] Benachrichtigungen (Desktop), Mentions-Hervorhebung
+- [ ] Mitgliederliste (IRC: `/names`), Suche
+- [ ] Desktop-Benachrichtigungen
+- [ ] 1:1-Voice (Legacy-VoIP + coturn), dann Element-Call-Widget (s. Plan)
 - [ ] Native Apps via Tauri (Mac/Win/Linux), später Mobile
-- [ ] VoIP
 
 ## Entwicklung
 
