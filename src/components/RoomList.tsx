@@ -1,40 +1,120 @@
-import type { Room } from "matrix-js-sdk";
+import { useState } from "react";
+import { EventType, NotificationCountType, type MatrixClient, type Room } from "matrix-js-sdk";
 import { roomLabel } from "../format";
 
 interface Props {
+  client: MatrixClient;
   rooms: Room[];
   selectedRoomId: string | null;
   onSelect: (roomId: string) => void;
   onAcceptInvite: (roomId: string) => void;
 }
 
-export function RoomList({ rooms, selectedRoomId, onSelect, onAcceptInvite }: Props) {
-  const joined = rooms
-    .filter((r) => r.getMyMembership() === "join")
-    .sort((a, b) => roomLabel(a).localeCompare(roomLabel(b)));
+type SortMode = "activity" | "alpha";
+
+const SORT_KEY = "matrixclient.sidebar.sort";
+const COLLAPSED_KEY = "matrixclient.sidebar.collapsed";
+
+function loadCollapsed(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Sidebar im Stil klassischer IRC-Clients: Spaces sind die "Netzwerke"
+ * (bei Bridges typischerweise eine Sektion pro Bridge), darunter die Räume.
+ * Räume ohne Space landen unter "channels", Direktnachrichten (m.direct)
+ * ohne Space unter "queries". Sektionen sind einklappbar, Sortierung
+ * per Klick umschaltbar (Aktivität ↔ Alphabet) — beides bleibt gespeichert.
+ */
+export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvite }: Props) {
+  const [sort, setSort] = useState<SortMode>(() =>
+    localStorage.getItem(SORT_KEY) === "alpha" ? "alpha" : "activity",
+  );
+  const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
+
+  const toggleSort = () => {
+    const next: SortMode = sort === "alpha" ? "activity" : "alpha";
+    setSort(next);
+    localStorage.setItem(SORT_KEY, next);
+  };
+
+  const toggleSection = (key: string) => {
+    const next = new Set(collapsed);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setCollapsed(next);
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+  };
+
+  const joined = rooms.filter((r) => r.getMyMembership() === "join");
   const invites = rooms.filter((r) => r.getMyMembership() === "invite");
+  const spaces = joined
+    .filter((r) => r.isSpaceRoom())
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const directContent = client.getAccountData(EventType.Direct)?.getContent() ?? {};
+  const dmIds = new Set(Object.values(directContent).flat() as string[]);
+
+  // Space → beigetretene Kind-Räume (über m.space.child-State des Space)
+  const byId = new Map(joined.map((r) => [r.roomId, r]));
+  const inSpace = new Set<string>();
+  const sections: { key: string; label: string; rooms: Room[] }[] = [];
+  for (const space of spaces) {
+    const children = space.currentState
+      .getStateEvents(EventType.SpaceChild)
+      .filter((ev) => ev.getContent().via) // entfernte Kinder haben leeren Content
+      .map((ev) => byId.get(ev.getStateKey() ?? ""))
+      .filter((r): r is Room => !!r && !r.isSpaceRoom());
+    children.forEach((r) => inSpace.add(r.roomId));
+    if (children.length > 0) sections.push({ key: space.roomId, label: space.name, rooms: children });
+  }
+
+  const rest = joined.filter((r) => !r.isSpaceRoom() && !inSpace.has(r.roomId));
+  sections.unshift({ key: "::channels", label: "channels", rooms: rest.filter((r) => !dmIds.has(r.roomId)) });
+  sections.push({ key: "::queries", label: "queries", rooms: rest.filter((r) => dmIds.has(r.roomId)) });
+
+  const cmp =
+    sort === "alpha"
+      ? (a: Room, b: Room) => roomLabel(a).localeCompare(roomLabel(b))
+      : (a: Room, b: Room) => b.getLastActiveTimestamp() - a.getLastActiveTimestamp();
 
   return (
     <nav className="roomlist">
-      <div className="roomlist-header">channels ({joined.length})</div>
-      {joined.map((room) => {
-        const unread = room.getUnreadNotificationCount() ?? 0;
-        const classes = [
-          "roomitem",
-          room.roomId === selectedRoomId ? "selected" : "",
-          unread > 0 ? "unread" : "",
-        ]
-          .filter(Boolean)
-          .join(" ");
+      <div className="roomlist-tools">
+        <button className="linkbtn" onClick={toggleSort} title="toggle sorting">
+          sort: {sort === "alpha" ? "a–z" : "activity"}
+        </button>
+      </div>
+
+      {sections.map((section) => {
+        if (section.rooms.length === 0) return null;
+        const isCollapsed = collapsed.has(section.key);
+        const unreadSum = section.rooms.reduce((n, r) => n + (r.getUnreadNotificationCount() ?? 0), 0);
         return (
-          <button key={room.roomId} className={classes} onClick={() => onSelect(room.roomId)} title={room.roomId}>
-            <span className="roomitem-name">{roomLabel(room)}</span>
-            {unread > 0 && <span className="badge">{unread}</span>}
-          </button>
+          <div key={section.key}>
+            <button className="roomlist-header linkbtn" onClick={() => toggleSection(section.key)}>
+              {isCollapsed ? "+" : "−"} {section.label} ({section.rooms.length})
+              {isCollapsed && unreadSum > 0 && <span className="badge">{unreadSum}</span>}
+            </button>
+            {!isCollapsed &&
+              [...section.rooms].sort(cmp).map((room) => (
+                <RoomItem
+                  key={`${section.key}:${room.roomId}`}
+                  room={room}
+                  selected={room.roomId === selectedRoomId}
+                  onSelect={onSelect}
+                />
+              ))}
+          </div>
         );
       })}
+
       {invites.length > 0 && (
-        <>
+        <div>
           <div className="roomlist-header">invites</div>
           {invites.map((room) => (
             <button
@@ -47,8 +127,35 @@ export function RoomList({ rooms, selectedRoomId, onSelect, onAcceptInvite }: Pr
               <span className="badge">+</span>
             </button>
           ))}
-        </>
+        </div>
       )}
     </nav>
+  );
+}
+
+function RoomItem({
+  room,
+  selected,
+  onSelect,
+}: {
+  room: Room;
+  selected: boolean;
+  onSelect: (roomId: string) => void;
+}) {
+  const unread = room.getUnreadNotificationCount() ?? 0;
+  const highlight = room.getUnreadNotificationCount(NotificationCountType.Highlight) ?? 0;
+  const classes = [
+    "roomitem",
+    selected ? "selected" : "",
+    unread > 0 ? "unread" : "",
+    highlight > 0 ? "highlight" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <button className={classes} onClick={() => onSelect(room.roomId)} title={room.roomId}>
+      <span className="roomitem-name">{roomLabel(room)}</span>
+      {unread > 0 && <span className="badge">{unread}</span>}
+    </button>
   );
 }

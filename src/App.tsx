@@ -120,7 +120,9 @@ export default function App() {
   // aus dem Sync auftauchen.
   useEffect(() => {
     if (phase !== "ready" || !client || selectedRoomId) return;
-    const rooms = client.getRooms().filter((r) => r.getMyMembership() === "join");
+    const rooms = client
+      .getRooms()
+      .filter((r) => r.getMyMembership() === "join" && !r.isSpaceRoom());
     if (rooms.length === 0) return;
     const wanted = defaultRoomRef.current;
     const match = wanted
@@ -331,6 +333,7 @@ export default function App() {
       )}
       <div className="main">
         <RoomList
+          client={client}
           rooms={rooms}
           selectedRoomId={selectedRoomId}
           onSelect={setSelectedRoomId}
