@@ -85,11 +85,26 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
       ? (a: Room, b: Room) => roomLabel(a).localeCompare(roomLabel(b))
       : (a: Room, b: Room) => b.getLastActiveTimestamp() - a.getLastActiveTimestamp();
 
+  const visibleKeys = sections.filter((s) => s.rooms.length > 0 || s.space).map((s) => s.key);
+  const allCollapsed = visibleKeys.length > 0 && visibleKeys.every((k) => collapsed.has(k));
+  const toggleAll = () => {
+    const next = allCollapsed ? new Set<string>() : new Set(visibleKeys);
+    setCollapsed(next);
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+  };
+
   return (
     <nav className="roomlist">
       <div className="roomlist-tools">
         <button className="linkbtn" onClick={toggleSort} title="toggle sorting">
           sort: {sort === "alpha" ? "a–z" : "activity"}
+        </button>
+        <button
+          className="linkbtn"
+          onClick={toggleAll}
+          title={allCollapsed ? "expand all sections" : "collapse all sections"}
+        >
+          {allCollapsed ? "expand all" : "collapse all"}
         </button>
       </div>
 

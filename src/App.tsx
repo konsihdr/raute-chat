@@ -8,9 +8,11 @@ import {
   errorMessage,
   loadSession,
   loginWithPassword,
+  resolveLogin,
   saveSession,
   type Session,
 } from "./matrix";
+import { notifyAllowed, showNotification } from "./notify";
 import { roomLabel } from "./format";
 import { sendFile } from "./media";
 import { FONT_SIZES, loadSettings, saveSettings, type Settings } from "./settings";
@@ -77,22 +79,16 @@ export default function App() {
         // aber nicht für den gerade aktiven, fokussierten Raum
         if (!room || toStartOfTimeline || !data.liveEvent) return;
         const s = settingsRef.current;
-        if (!s.desktopNotifications) return;
-        if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+        if (!s.desktopNotifications || !notifyAllowed()) return;
         if (ev.getSender() === c.getUserId()) return;
         if (!c.getPushActionsForEvent(ev)?.notify) return;
         if (room.roomId === selectedRoomIdRef.current && document.hasFocus()) return;
         const nick = room.getMember(ev.getSender() ?? "")?.name ?? ev.getSender() ?? "?";
         const body = typeof ev.getContent().body === "string" ? String(ev.getContent().body) : "new message";
-        const notification = new Notification(roomLabel(room), {
-          body: `<${nick}> ${body}`,
+        showNotification(roomLabel(room), `<${nick}> ${body}`, {
           tag: room.roomId,
+          onClick: () => setSelectedRoomId(room.roomId),
         });
-        notification.onclick = () => {
-          window.focus();
-          setSelectedRoomId(room.roomId);
-          notification.close();
-        };
       });
       c.on(RoomEvent.Name, bump);
       c.on(RoomEvent.Receipt, bump);
@@ -194,10 +190,11 @@ export default function App() {
     return () => clearTimeout(t);
   }, [flash]);
 
-  const handleLogin = async (homeserver: string, user: string, password: string) => {
+  const handleLogin = async (userInput: string, password: string) => {
     setLoginError(null);
     try {
-      const s = await loginWithPassword(homeserver, user, password);
+      const { user, homeserverUrl } = await resolveLogin(userInput, config.homeserverUrl);
+      const s = await loginWithPassword(homeserverUrl, user, password);
       saveSession(s);
       connect(s);
     } catch (e) {

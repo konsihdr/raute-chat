@@ -32,6 +32,47 @@ export function clearSession(): void {
   localStorage.removeItem(SESSION_KEY);
 }
 
+/**
+ * Login-Eingabe "user:server" (auch "@user:server" oder volle Matrix-ID)
+ * in Localpart + Homeserver-URL auflösen. Der Homeserver wird per
+ * Standard-Discovery gefunden: erst https://<domain>/.well-known/matrix/client,
+ * sonst https://<domain> direkt. Ohne Domain-Teil greift der Fallback aus
+ * der config.json (homeserverUrl).
+ */
+export async function resolveLogin(
+  input: string,
+  fallbackHomeserver?: string,
+): Promise<{ user: string; homeserverUrl: string }> {
+  const trimmed = input.trim().replace(/^@/, "");
+  const idx = trimmed.indexOf(":");
+  if (idx === -1) {
+    if (!fallbackHomeserver) {
+      throw new Error("user als user:server angeben, z.B. konsi:matrix.example.org");
+    }
+    return { user: trimmed, homeserverUrl: fallbackHomeserver };
+  }
+  const user = trimmed.slice(0, idx);
+  const domain = trimmed.slice(idx + 1).trim().toLowerCase();
+  if (!user || !domain) {
+    throw new Error("user als user:server angeben, z.B. konsi:matrix.example.org");
+  }
+  return { user, homeserverUrl: await discoverHomeserver(domain) };
+}
+
+async function discoverHomeserver(domain: string): Promise<string> {
+  try {
+    const res = await fetch(`https://${domain}/.well-known/matrix/client`, { cache: "no-store" });
+    if (res.ok) {
+      const wk = (await res.json()) as { "m.homeserver"?: { base_url?: string } };
+      const base = wk["m.homeserver"]?.base_url;
+      if (typeof base === "string" && base.startsWith("http")) return base.replace(/\/+$/, "");
+    }
+  } catch {
+    // kein .well-known erreichbar → Domain direkt als Homeserver versuchen
+  }
+  return `https://${domain}`;
+}
+
 export async function loginWithPassword(
   homeserverUrl: string,
   user: string,

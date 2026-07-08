@@ -13,8 +13,10 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
 
 ## Features (Stand jetzt)
 
-- Login per Passwort, danach Session über Access-Token (localStorage) —
-  kein Re-Login bei jedem Seitenaufruf
+- Login nur mit `user:server` + Passwort — der Homeserver wird aus dem
+  Domain-Teil abgeleitet (`.well-known`-Discovery, sonst `https://<domain>`),
+  ein Server-Feld gibt es nicht. Danach Session über Access-Token
+  (localStorage) — kein Re-Login bei jedem Seitenaufruf
 - Sync über das offizielle `matrix-js-sdk`
 - **E2EE**: Rust-Crypto (`initRustCrypto`), Senden/Empfangen in
   verschlüsselten Räumen, Geräte-Verifikation per SAS-Emojis
@@ -29,8 +31,9 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
 - **Sidebar für Bridge-Setups**: Spaces werden wie IRC-Netzwerke als
   einklappbare Sektionen gruppiert (Bridge-Spaces → eine Sektion pro
   Bridge), Räume ohne Space unter `channels`, DMs unter `queries`.
-  Sortierung umschaltbar (Aktivität ↔ a–z), Mentions rot hervorgehoben,
-  Einklapp-Zustand und Sortierung werden gespeichert.
+  Sortierung umschaltbar (Aktivität ↔ a–z), collapse/expand all für alle
+  Sektionen auf einmal, Mentions rot hervorgehoben, Einklapp-Zustand und
+  Sortierung werden gespeichert.
 - **Space-Browser** (`[…]` am Space-Header oder `/space [name]`):
   erkundet die komplette Space-Hierarchie inkl. Subspaces und noch
   nicht beigetretener Räume — mit Mitgliederzahl, Topic, ★ für
@@ -47,7 +50,9 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
   - *appearance*: Schriftgröße, Inline-Bilder aus (nur Links),
     Join/Leave-Zeilen ausblenden (gegen Bridge-Spam)
   - *notifications*: Desktop-Benachrichtigungen nach den eigenen
-    Matrix-Push-Regeln (Mentions, DMs), Klick springt in den Raum
+    Matrix-Push-Regeln (Mentions, DMs); im Browser springt ein Klick in
+    den Raum, in der Mac-App (Tauri-Notification-Plugin) holt er nur die
+    App nach vorn
   - *sessions*: Geräteliste mit Verifikationsstatus (✔/✘), Verifikation
     direkt anstoßen, Session umbenennen, Key-Backup-Status + Restore
 - Slash-Kommandos: `/join` `/leave` `/me` `/topic` `/nick` `/space`
@@ -96,7 +101,7 @@ Zwei Stufen, beide brauchen serverseitig Vorbereitung:
 - [ ] Mitgliederliste (IRC: `/names`), Suche
 - [ ] 1:1-Voice (Legacy-VoIP + coturn), dann Element-Call-Widget (s. Plan)
 - [x] macOS-App via Tauri (s. unten); Windows/Linux/Mobile später
-- [ ] Desktop-Benachrichtigungen in der Mac-App (Tauri-Notification-Plugin —
+- [x] Desktop-Benachrichtigungen in der Mac-App (Tauri-Notification-Plugin —
       die Web-Notification-API gibt es in der WKWebView nicht)
 
 ## Entwicklung
@@ -128,9 +133,10 @@ Voraussetzungen: Rust-Toolchain (`rustup default stable`) und Xcode
 
 Details in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json);
 `dragDropEnabled: false` ist Absicht, sonst fängt Tauri Datei-Drops nativ
-ab und der Drag&Drop-Upload im Client bekommt keine Events. Bekannte
-Lücke: Desktop-Benachrichtigungen (s. Roadmap) — die WKWebView hat keine
-Web-Notification-API, die Einstellung zeigt dort "unsupported".
+ab und der Drag&Drop-Upload im Client bekommt keine Events.
+Benachrichtigungen laufen in der App über das Tauri-Notification-Plugin
+(`src/notify.ts` abstrahiert Web-API ↔ Tauri); die macOS-Berechtigung
+wird beim Aktivieren in `/settings` abgefragt.
 
 ## Vorkonfiguration (`config.json`)
 
@@ -139,7 +145,7 @@ Neben `index.html` des Builds kann eine `config.json` liegen
 
 | Feld            | Bedeutung                                                        |
 | --------------- | ---------------------------------------------------------------- |
-| `homeserverUrl` | Basis-URL des Homeservers, z. B. `https://matrix.example.org`    |
+| `homeserverUrl` | Homeserver-URL für `autoLogin` bzw. Fallback, wenn beim Login kein `:server` angegeben wird |
 | `userId`        | Vorbelegter Login-Name (volle Matrix-ID oder Localpart)          |
 | `password`      | Passwort für den Auto-Login (siehe Sicherheitshinweis!)          |
 | `autoLogin`     | `true` = ohne Login-Maske direkt anmelden                        |

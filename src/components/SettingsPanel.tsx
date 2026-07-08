@@ -3,6 +3,7 @@ import type { IMyDevice, MatrixClient } from "matrix-js-sdk";
 import type { VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js";
 import { FONT_SIZES, type Settings } from "../settings";
 import { errorMessage } from "../matrix";
+import { getNotifyPermission, notificationsSupported, requestNotifyPermission } from "../notify";
 import { resolveMedia } from "../media";
 
 type Tab = "account" | "appearance" | "notifications" | "sessions";
@@ -200,13 +201,16 @@ function AppearanceTab({ settings, onChange }: { settings: Settings; onChange: (
 }
 
 function NotificationsTab({ settings, onChange }: { settings: Settings; onChange: (s: Settings) => void }) {
-  const supported = typeof Notification !== "undefined";
-  const [permission, setPermission] = useState(supported ? Notification.permission : "unsupported");
+  const [permission, setPermission] = useState<string>("…");
+
+  useEffect(() => {
+    void getNotifyPermission().then(setPermission);
+  }, []);
 
   const toggle = (enabled: boolean) => {
     onChange({ ...settings, desktopNotifications: enabled });
-    if (enabled && supported && Notification.permission === "default") {
-      void Notification.requestPermission().then(setPermission);
+    if (enabled && notificationsSupported) {
+      void requestNotifyPermission().then(setPermission);
     }
   };
 
@@ -218,11 +222,11 @@ function NotificationsTab({ settings, onChange }: { settings: Settings; onChange
         <input
           type="checkbox"
           checked={settings.desktopNotifications}
-          disabled={!supported}
+          disabled={!notificationsSupported}
           onChange={(e) => toggle(e.target.checked)}
         />
         <span className="dim">
-          {supported ? `browser permission: ${permission}` : "not supported by this browser"}
+          {notificationsSupported ? `permission: ${permission}` : "not supported here"}
         </span>
       </label>
       <p className="dim">
