@@ -95,7 +95,9 @@ Zwei Stufen, beide brauchen serverseitig Vorbereitung:
 - [ ] Tipp-Anzeigen, Reaktionen, Antworten/Threads, Nachrichten bearbeiten
 - [ ] Mitgliederliste (IRC: `/names`), Suche
 - [ ] 1:1-Voice (Legacy-VoIP + coturn), dann Element-Call-Widget (s. Plan)
-- [ ] Native Apps via Tauri (Mac/Win/Linux), später Mobile
+- [x] macOS-App via Tauri (s. unten); Windows/Linux/Mobile später
+- [ ] Desktop-Benachrichtigungen in der Mac-App (Tauri-Notification-Plugin —
+      die Web-Notification-API gibt es in der WKWebView nicht)
 
 ## Entwicklung
 
@@ -105,6 +107,30 @@ npm run dev       # Dev-Server, http://localhost:5173
 npm run build     # tsc + Produktions-Build nach dist/
 npm run preview   # gebauten Client lokal testen
 ```
+
+## macOS-App (Tauri)
+
+Der Client läuft auch als native Mac-App: [Tauri](https://tauri.app) packt
+den Web-Build in eine WKWebView — die App ist ~15 MB statt ~200 MB
+(Electron), E2EE (Rust-Crypto-WASM), IndexedDB und localStorage
+funktionieren darin unverändert.
+
+```sh
+npm run tauri dev     # Desktop-App gegen den Vite-Dev-Server
+npm run tauri build   # Release-Build:
+                      #   src-tauri/target/release/bundle/macos/MatrixClient.app
+                      #   src-tauri/target/release/bundle/dmg/MatrixClient_*.dmg
+```
+
+Voraussetzungen: Rust-Toolchain (`rustup default stable`) und Xcode
+(Command Line Tools). Eine `config.json` im `dist/`-Ordner vor dem
+`tauri build` wird mit in die App gebacken (Vorkonfiguration wie gehabt).
+
+Details in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json);
+`dragDropEnabled: false` ist Absicht, sonst fängt Tauri Datei-Drops nativ
+ab und der Drag&Drop-Upload im Client bekommt keine Events. Bekannte
+Lücke: Desktop-Benachrichtigungen (s. Roadmap) — die WKWebView hat keine
+Web-Notification-API, die Einstellung zeigt dort "unsupported".
 
 ## Vorkonfiguration (`config.json`)
 
