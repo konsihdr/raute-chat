@@ -103,8 +103,13 @@ Zwei Stufen, beide brauchen serverseitig Vorbereitung:
 - [x] Spaces (Sidebar-Gruppierung + Hierarchie-Browser), Mentions-Hervorhebung
 - [x] Einstellungen (`/settings`): Profil, Darstellung, Sessions/Geräte
 - [x] Desktop-Benachrichtigungen (Push-Regeln, abschaltbar)
-- [ ] Server-Thumbnails, Lightbox (s. Plan oben)
-- [ ] Tipp-Anzeigen, Reaktionen, Antworten/Threads, Nachrichten bearbeiten
+- [x] Lightbox (Vollbild, Esc schließt, ←/→ blättert durch die Bilder
+      des Raums), Bild-Captions (MSC2530)
+- [x] Reaktionen (anzeigen + per Pill/[+] senden), Tipp-Anzeigen
+      (sehen + gedrosselt senden), editierte Nachrichten zeigen den
+      finalen Text mit "(edited)"-Marker statt `* …`-Duplikaten
+- [ ] Server-Thumbnails (s. Plan oben)
+- [ ] Antworten/Threads, Nachrichten bearbeiten (senden)
 - [ ] Mitgliederliste (IRC: `/names`), Suche
 - [ ] 1:1-Voice (Legacy-VoIP + coturn), dann Element-Call-Widget (s. Plan)
 - [x] macOS-App via Tauri (s. unten); Windows/Linux später

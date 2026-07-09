@@ -3,7 +3,7 @@ import { EventType, MsgType, RelationType, type MatrixClient, type MatrixEvent, 
 import { formatTime, nickColor } from "../format";
 import type { MediaContent } from "../media";
 import type { Settings } from "../settings";
-import { MediaLink, MxcImage } from "./MxcMedia";
+import { Lightbox, MediaLink, MxcImage } from "./MxcMedia";
 
 interface Props {
   client: MatrixClient;
@@ -20,9 +20,39 @@ export function MessageLog({ client, room, settings }: Props) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   // Event-ID, für die gerade die Schnell-Emoji-Auswahl offen ist
   const [pickerFor, setPickerFor] = useState<string | null>(null);
+  // Index in die Bilderliste des Raums, wenn die Lightbox offen ist
+  const [lightbox, setLightbox] = useState<number | null>(null);
   const me = client.getUserId() ?? "";
 
   const events = room.getLiveTimeline().getEvents();
+
+  // Edits (m.replace): Ziel-Event → jüngstes Replacement. Die Replacement-
+  // Events selbst werden nicht gerendert, das Ziel zeigt den neuen Inhalt.
+  const replacements = new Map<string, MatrixEvent>();
+  for (const ev of events) {
+    if (ev.isRedacted()) continue;
+    const rel = ev.getContent()["m.relates_to"] as
+      | { rel_type?: string; event_id?: string }
+      | undefined;
+    if (rel?.rel_type !== RelationType.Replace || !rel.event_id) continue;
+    const prev = replacements.get(rel.event_id);
+    if (!prev || ev.getTs() >= prev.getTs()) replacements.set(rel.event_id, ev);
+  }
+
+  // Bilder des Raums (in Timeline-Reihenfolge) für die Lightbox-Navigation
+  const images: MediaContent[] = [];
+  const imageIndex = new Map<string, number>();
+  for (const ev of events) {
+    if (ev.isRedacted()) continue;
+    const isImage =
+      (ev.getType() === EventType.RoomMessage && ev.getContent().msgtype === MsgType.Image) ||
+      ev.getType() === EventType.Sticker;
+    if (!isImage) continue;
+    const id = ev.getId();
+    if (!id) continue;
+    imageIndex.set(id, images.length);
+    images.push((replacements.get(id)?.getContent()["m.new_content"] ?? ev.getContent()) as MediaContent);
+  }
 
   // Reaktionen (m.annotation) aus der geladenen Timeline aggregieren:
   // Ziel-Event → Emoji → Reaktions-Events
@@ -52,6 +82,8 @@ export function MessageLog({ client, room, settings }: Props) {
 
   useEffect(() => {
     stickRef.current = true;
+    setLightbox(null);
+    setPickerFor(null);
     const el = logRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [room.roomId]);
@@ -82,7 +114,16 @@ export function MessageLog({ client, room, settings }: Props) {
         {loadingOlder ? "loading …" : "— load older messages —"}
       </button>
       {events.map((ev) => {
-        const line = renderEvent(ev, room, client, settings);
+        // Replacement-Events selbst überspringen — ihr Inhalt erscheint im Ziel
+        const evRel = ev.getContent()["m.relates_to"] as { rel_type?: string } | undefined;
+        if (evRel?.rel_type === RelationType.Replace) return null;
+        const replacement = ev.getId() ? replacements.get(ev.getId()!) : undefined;
+        const line = renderEvent(ev, room, client, settings, {
+          replacement,
+          openImage: ev.getId() && imageIndex.has(ev.getId()!)
+            ? () => setLightbox(imageIndex.get(ev.getId()!)!)
+            : undefined,
+        });
         if (!line) return null;
         const key = ev.getId() ?? `${ev.getTs()}-${ev.getSender()}`;
         const id = ev.getId();
@@ -91,6 +132,7 @@ export function MessageLog({ client, room, settings }: Props) {
         return (
           <div key={key} className={`line ${line.className}`}>
             <span className="ts">{formatTime(ev.getTs())}</span> {line.body}
+            {replacement && <span className="dim"> (edited)</span>}
             {reactable && (
               <>
                 {perKey &&
@@ -126,6 +168,15 @@ export function MessageLog({ client, room, settings }: Props) {
           </div>
         );
       })}
+      {lightbox !== null && (
+        <Lightbox
+          client={client}
+          images={images}
+          index={lightbox}
+          onClose={() => setLightbox(null)}
+          onNavigate={setLightbox}
+        />
+      )}
     </div>
   );
 }
@@ -144,6 +195,7 @@ function renderEvent(
   room: Room,
   client: MatrixClient,
   settings: Settings,
+  extras: { replacement?: MatrixEvent; openImage?: () => void } = {},
 ): { className: string; body: ReactNode } | null {
   if (ev.isRedacted()) return null;
 
@@ -168,7 +220,10 @@ function renderEvent(
   }
 
   if (type === EventType.RoomMessage) {
-    const content = ev.getContent();
+    // Bei editierten Nachrichten (m.replace) den neuen Inhalt anzeigen
+    const content = (extras.replacement?.getContent()["m.new_content"] as
+      | Record<string, unknown>
+      | undefined) ?? ev.getContent();
     const body = String(content.body ?? "");
     switch (content.msgtype) {
       case MsgType.Emote:
@@ -199,7 +254,7 @@ function renderEvent(
             <>
               <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
               {settings.inlineImages ? (
-                <MxcImage client={client} content={content as MediaContent} />
+                <MxcImage client={client} content={content as MediaContent} onOpen={extras.openImage} />
               ) : (
                 <MediaLink
                   client={client}
@@ -253,7 +308,7 @@ function renderEvent(
         <>
           <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
           {settings.inlineImages ? (
-            <MxcImage client={client} content={content} />
+            <MxcImage client={client} content={content} onOpen={extras.openImage} />
           ) : (
             <MediaLink client={client} content={content} label={`[sticker: ${content.body || "sticker"}]`} />
           )}

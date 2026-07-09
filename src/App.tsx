@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ClientEvent, EventType, MatrixEventEvent, RoomEvent, type MatrixClient, type Room } from "matrix-js-sdk";
+import { ClientEvent, EventType, MatrixEventEvent, RoomEvent, RoomMemberEvent, type MatrixClient, type Room } from "matrix-js-sdk";
 import { CryptoEvent, type VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js";
 import { loadConfig, type AppConfig } from "./config";
 import {
@@ -113,6 +113,7 @@ export default function App() {
       c.on(ClientEvent.Room, bump);
       // Push-Rules (z.B. /mute von einem anderen Gerät) kommen per Sync
       c.on(ClientEvent.AccountData, bump);
+      c.on(RoomMemberEvent.Typing, bump);
       // Nachträglich entschlüsselte Events neu rendern
       c.on(MatrixEventEvent.Decrypted, bump);
       c.on(CryptoEvent.VerificationRequestReceived, (req) => setVerification(req));
@@ -208,6 +209,22 @@ export default function App() {
     const t = setTimeout(() => setFlash(null), 6000);
     return () => clearTimeout(t);
   }, [flash]);
+
+  // Eigene Tipp-Anzeige: gedrosselt senden (max. alle 3s), Stop sofort
+  const typingSentRef = useRef(0);
+  const handleTyping = (typing: boolean) => {
+    if (!client || !selectedRoomId) return;
+    const now = Date.now();
+    if (typing) {
+      if (now - typingSentRef.current < 3000) return;
+      typingSentRef.current = now;
+      client.sendTyping(selectedRoomId, true, 5000).catch(() => {});
+    } else {
+      if (typingSentRef.current === 0) return; // nichts angekündigt → nichts zu stoppen
+      typingSentRef.current = 0;
+      client.sendTyping(selectedRoomId, false, 0).catch(() => {});
+    }
+  };
 
   const handleLogin = async (userInput: string, password: string) => {
     setLoginError(null);
@@ -396,6 +413,9 @@ export default function App() {
   const rooms = client.getRooms();
   const selectedRoom = selectedRoomId ? client.getRoom(selectedRoomId) : null;
   const me = client.getUserId() ?? "";
+  const typingNames = (selectedRoom?.getMembers() ?? [])
+    .filter((m) => m.typing && m.userId !== me)
+    .map((m) => m.name);
   const nick =
     selectedRoom?.getMember(me)?.name ??
     client.getUser(me)?.displayName ??
@@ -481,10 +501,16 @@ export default function App() {
               </div>
             </div>
           )}
+          {typingNames.length > 0 && (
+            <div className="typingbar">
+              * {typingNames.join(", ")} {typingNames.length === 1 ? "is" : "are"} typing …
+            </div>
+          )}
           <InputBar
             nick={nick}
             roomLabel={selectedRoom ? roomLabel(selectedRoom) : null}
             onSend={handleSend}
+            onTyping={handleTyping}
             onFiles={(files) => void handleFiles(files)}
           />
         </section>

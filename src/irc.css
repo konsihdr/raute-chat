@@ -830,3 +830,60 @@ button.roomlist-header:hover {
 .caption {
   display: block;
 }
+
+/* --- Tipp-Anzeige --- */
+
+.typingbar {
+  padding: 0 10px 2px;
+  color: var(--dim);
+  font-style: italic;
+}
+
+/* --- Lightbox --- */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(0, 0, 0, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lightbox img {
+  max-width: 94vw;
+  max-height: 88vh;
+  border: 1px solid var(--border);
+}
+
+.lightbox-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font: inherit;
+  font-size: 32px;
+  background: none;
+  border: none;
+  color: #ddd;
+  cursor: pointer;
+  padding: 24px 16px;
+  z-index: 31;
+}
+
+.lightbox-nav.prev {
+  left: 4px;
+}
+
+.lightbox-nav.next {
+  right: 4px;
+}
+
+.lightbox-caption {
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #bbb;
+}

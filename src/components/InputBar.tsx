@@ -4,10 +4,11 @@ interface Props {
   nick: string;
   roomLabel: string | null;
   onSend: (text: string) => void;
+  onTyping: (typing: boolean) => void;
   onFiles: (files: File[]) => void;
 }
 
-export function InputBar({ nick, roomLabel, onSend, onFiles }: Props) {
+export function InputBar({ nick, roomLabel, onSend, onTyping, onFiles }: Props) {
   const [value, setValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -22,6 +23,7 @@ export function InputBar({ nick, roomLabel, onSend, onFiles }: Props) {
     if (!value.trim()) return;
     const text = value;
     setValue("");
+    onTyping(false);
     onSend(text);
   };
 
@@ -42,7 +44,11 @@ export function InputBar({ nick, roomLabel, onSend, onFiles }: Props) {
       <input
         ref={inputRef}
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => {
+          setValue(e.target.value);
+          // Kommandos lösen keine Tipp-Anzeige aus
+          onTyping(e.target.value.length > 0 && !e.target.value.startsWith("/"));
+        }}
         onPaste={onPaste}
         placeholder={roomLabel ? "message — /help for commands" : "/join #room:server"}
         autoFocus
