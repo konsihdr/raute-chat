@@ -10,6 +10,9 @@ const vv = window.visualViewport;
 if (vv) {
   const apply = () => {
     document.documentElement.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+    // Tastatur offen? Dann braucht die Eingabezeile keinen Safe-Area-
+    // Abstand mehr — der Home-Indicator liegt hinter der Tastatur.
+    document.documentElement.classList.toggle("kb-open", vv.height < window.innerHeight * 0.8);
     window.scrollTo(0, 0);
   };
   vv.addEventListener("resize", apply);

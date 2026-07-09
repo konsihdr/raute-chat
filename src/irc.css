@@ -798,6 +798,12 @@ button.roomlist-header:hover {
   .inputbar {
     padding-bottom: calc(4px + env(safe-area-inset-bottom));
   }
+
+  /* Tastatur offen → Home-Indicator liegt hinter der Tastatur,
+     der Safe-Area-Abstand wäre nur totes Schwarz unterm Eingabefeld */
+  .kb-open .inputbar {
+    padding-bottom: 4px;
+  }
 }
 
 /* --- Reaktionen & Bild-Captions --- */
