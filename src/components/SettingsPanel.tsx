@@ -166,6 +166,17 @@ function AppearanceTab({ settings, onChange }: { settings: Settings; onChange: (
     <div>
       <h3>appearance</h3>
       <div className="setting-row">
+        <span className="setting-label">theme</span>
+        <select
+          value={settings.theme}
+          onChange={(e) => onChange({ ...settings, theme: e.target.value as Settings["theme"] })}
+        >
+          <option value="dark">dark (irssi)</option>
+          <option value="light">light (paper)</option>
+          <option value="system">system</option>
+        </select>
+      </div>
+      <div className="setting-row">
         <span className="setting-label">font size</span>
         <select
           value={settings.fontSize}

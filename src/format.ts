@@ -8,17 +8,17 @@ export function roomLabel(room: Room): string {
   return `#${room.name}`;
 }
 
-/** Klassische IRC-Nickfarben: stabil pro User über einen Hash der Matrix-ID. */
-const NICK_COLORS = [
-  "#e06c75", "#98c379", "#e5c07b", "#61afef",
-  "#c678dd", "#56b6c2", "#d19a66", "#f47fb0",
-  "#8ab4f8", "#7ee787", "#ffa657", "#79c0ff",
-];
+/**
+ * Klassische IRC-Nickfarben: stabil pro User über einen Hash der Matrix-ID.
+ * Liefert eine CSS-Variable (--nick-0 … --nick-11), damit das Theme
+ * (hell/dunkel) die konkreten Farbwerte bestimmt — siehe irc.css.
+ */
+const NICK_COLOR_COUNT = 12;
 
 export function nickColor(userId: string): string {
   let h = 0;
   for (let i = 0; i < userId.length; i++) h = (h * 31 + userId.charCodeAt(i)) >>> 0;
-  return NICK_COLORS[h % NICK_COLORS.length];
+  return `var(--nick-${h % NICK_COLOR_COUNT})`;
 }
 
 export function formatTime(ts: number): string {

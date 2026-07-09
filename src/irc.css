@@ -12,7 +12,55 @@
   --bar-bg: #1c2a52; /* das klassische irssi-Blau, gedimmt */
   --bar-fg: #b9c5ec;
   --sel-bg: #232334;
+  --verify-bg: #3a2f14;
+  --join: #4a7a4a;
+  --part: #7a4a4a;
+  --link: #61afef;
   --font: ui-monospace, "JetBrains Mono", Menlo, Monaco, "Cascadia Mono", "Courier New", monospace;
+  /* Nickfarben (Hash der Matrix-ID wählt den Index) */
+  --nick-0: #e06c75;
+  --nick-1: #98c379;
+  --nick-2: #e5c07b;
+  --nick-3: #61afef;
+  --nick-4: #c678dd;
+  --nick-5: #56b6c2;
+  --nick-6: #d19a66;
+  --nick-7: #f47fb0;
+  --nick-8: #8ab4f8;
+  --nick-9: #7ee787;
+  --nick-10: #ffa657;
+  --nick-11: #79c0ff;
+}
+
+/* Helles Theme: gleiche Farbtöne, auf Papier-Hintergrund abgedunkelt */
+:root[data-theme="light"] {
+  --bg: #fbfbf7;
+  --bg-alt: #f1f1e9;
+  --border: #d9d9cd;
+  --fg: #26261f;
+  --dim: #82827a;
+  --accent: #3e7d1f;
+  --warn: #8a5d00;
+  --error: #b3383f;
+  --bar-bg: #d7e0f6;
+  --bar-fg: #24397a;
+  --sel-bg: #e6e6d8;
+  --verify-bg: #f7edc9;
+  --join: #2e7d32;
+  --part: #a04545;
+  --link: #1a6fc4;
+  --nick-0: #b3383f;
+  --nick-1: #4a7d23;
+  --nick-2: #9a6b00;
+  --nick-3: #1a6fc4;
+  --nick-4: #8e44ad;
+  --nick-5: #0f7f8b;
+  --nick-6: #a15c1e;
+  --nick-7: #c2185b;
+  --nick-8: #2f5bb7;
+  --nick-9: #2e7d32;
+  --nick-10: #b45309;
+  --nick-11: #0b64a0;
 }
 
 * {
@@ -103,7 +151,7 @@ body {
   gap: 8px;
   align-items: center;
   padding: 3px 8px;
-  background: #3a2f14;
+  background: var(--verify-bg);
   color: var(--warn);
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
@@ -301,11 +349,11 @@ button.roomlist-header:hover {
 }
 
 .line.system.join {
-  color: #4a7a4a;
+  color: var(--join);
 }
 
 .line.system.part {
-  color: #7a4a4a;
+  color: var(--part);
 }
 
 .line.action {
@@ -317,7 +365,7 @@ button.roomlist-header:hover {
 }
 
 .line a {
-  color: #61afef;
+  color: var(--link);
 }
 
 .inline-image {

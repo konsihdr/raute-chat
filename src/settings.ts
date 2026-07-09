@@ -5,6 +5,8 @@
  */
 export interface Settings {
   fontSize: "small" | "normal" | "large";
+  /** dark = klassisch, light = Papier, system = folgt dem OS */
+  theme: "dark" | "light" | "system";
   /** Bilder als Inline-Thumbnail (true) oder nur als Link (IRC-puristisch) */
   inlineImages: boolean;
   /** Join/Leave/Rename-Zeilen anzeigen — bei Bridge-Räumen gern laut */
@@ -14,6 +16,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   fontSize: "normal",
+  theme: "dark",
   inlineImages: true,
   showMembershipEvents: true,
   desktopNotifications: false,

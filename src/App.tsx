@@ -68,6 +68,19 @@ export default function App() {
     document.body.style.fontSize = FONT_SIZES[settings.fontSize];
   }, [settings.fontSize]);
 
+  // Theme auf <html> stempeln; bei "system" dem OS folgen (live)
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const apply = () => {
+      const effective = settings.theme === "system" ? (mq.matches ? "light" : "dark") : settings.theme;
+      document.documentElement.dataset.theme = effective;
+      document.documentElement.style.colorScheme = effective;
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [settings.theme]);
+
   const connect = useCallback(
     (session: Session) => {
       setPhase("connecting");

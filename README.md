@@ -47,8 +47,10 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
 - **Einstellungen** (`/settings` oder Klick in der Statusleiste),
   Element-artig mit Tabs, gespeichert in localStorage:
   - *account*: Anzeigename und Avatar ändern
-  - *appearance*: Schriftgröße, Inline-Bilder aus (nur Links),
-    Join/Leave-Zeilen ausblenden (gegen Bridge-Spam)
+  - *appearance*: Theme (dark = irssi, light = Papier, system = folgt
+    dem OS — auch Nickfarben wechseln passend), Schriftgröße,
+    Inline-Bilder aus (nur Links), Join/Leave-Zeilen ausblenden
+    (gegen Bridge-Spam)
   - *notifications*: Desktop-Benachrichtigungen nach den eigenen
     Matrix-Push-Regeln (Mentions, DMs); im Browser springt ein Klick in
     den Raum, in der Mac-App (Tauri-Notification-Plugin) holt er nur die
