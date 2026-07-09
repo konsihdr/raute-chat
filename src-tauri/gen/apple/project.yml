@@ -12,7 +12,7 @@ settingGroups:
     base:
       PRODUCT_NAME: MatrixClient
       PRODUCT_BUNDLE_IDENTIFIER: de.konsi.matrixclient
-      DEVELOPMENT_TEAM: FP475T938N
+      DEVELOPMENT_TEAM: SBHCCJY972
 targetTemplates:
   app:
     type: application

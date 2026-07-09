@@ -100,7 +100,9 @@ Zwei Stufen, beide brauchen serverseitig Vorbereitung:
 - [ ] Tipp-Anzeigen, Reaktionen, Antworten/Threads, Nachrichten bearbeiten
 - [ ] Mitgliederliste (IRC: `/names`), Suche
 - [ ] 1:1-Voice (Legacy-VoIP + coturn), dann Element-Call-Widget (s. Plan)
-- [x] macOS-App via Tauri (s. unten); Windows/Linux/Mobile später
+- [x] macOS-App via Tauri (s. unten); Windows/Linux später
+- [x] iOS-App via Tauri (s. unten): Mobile-Layout mit Raumlisten-Drawer,
+      Deploy aufs eigene iPhone per devicectl
 - [x] Desktop-Benachrichtigungen in der Mac-App (Tauri-Notification-Plugin —
       die Web-Notification-API gibt es in der WKWebView nicht)
 
@@ -137,6 +139,35 @@ ab und der Drag&Drop-Upload im Client bekommt keine Events.
 Benachrichtigungen laufen in der App über das Tauri-Notification-Plugin
 (`src/notify.ts` abstrahiert Web-API ↔ Tauri); die macOS-Berechtigung
 wird beim Aktivieren in `/settings` abgefragt.
+
+## iOS-App (Tauri)
+
+Gleiche Codebasis, gleiches Prinzip: WKWebView, E2EE-WASM läuft. Auf
+schmalen Screens (≤ 700px, gilt auch für schmale Desktop-Fenster) wird
+die Raumliste zum Drawer — Toggle über den `[#]`-Button in der
+Statusleiste, Safe-Areas für Dynamic Island und Home-Indicator sind
+berücksichtigt.
+
+```sh
+npx tauri ios build --export-method debugging   # baut die IPA
+xcrun devicectl list devices                    # Geräte-ID des iPhones
+xcrun devicectl device install app --device <ID> \
+  src-tauri/gen/apple/build/arm64/MatrixClient.ipa
+```
+
+Stolperfallen:
+
+- **Team-ID**: In `bundle.iOS.developmentTeam` gehört die Team-ID aus
+  dem **OU-Feld** des Entwicklerzertifikats (hier `SBHCCJY972`), *nicht*
+  die Kennung in Klammern im Zertifikatsnamen. Mit falscher ID meldet
+  Xcode "No Account for Team …".
+- **Kein roher `xcodebuild`**: Die "Build Rust Code"-Phase redet per
+  WebSocket mit dem Tauri-CLI-Elternprozess — immer über
+  `npx tauri ios build` (bzw. `ios dev`) bauen, sonst
+  "Connection refused".
+- Fürs Gerät braucht es eine einmal in Xcode angemeldete Apple-ID
+  (Provisioning-Profil entsteht automatisch) und auf dem iPhone den
+  Entwicklermodus.
 
 ## Vorkonfiguration (`config.json`)
 
