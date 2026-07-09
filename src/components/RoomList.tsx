@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EventType, NotificationCountType, type MatrixClient, type Room } from "matrix-js-sdk";
 import { isRoomMuted } from "../matrix";
+import { foreignDomain, roomNetwork, type Network } from "../network";
 import { roomLabel } from "../format";
 
 interface Props {
@@ -118,6 +119,9 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
             <div className="roomlist-headerrow">
               <button className="roomlist-header linkbtn" onClick={() => toggleSection(section.key)}>
                 {isCollapsed ? "+" : "−"} {section.label} ({section.rooms.length})
+                {section.space && foreignDomain(client, section.space) && (
+                  <span className="netdomain">@{foreignDomain(client, section.space)}</span>
+                )}
                 {isCollapsed && unreadSum > 0 && <span className="badge">{unreadSum}</span>}
               </button>
               {section.space && (
@@ -137,6 +141,7 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
                   room={room}
                   selected={room.roomId === selectedRoomId}
                   muted={isRoomMuted(client, room.roomId)}
+                  net={roomNetwork(client, room)}
                   onSelect={onSelect}
                 />
               ))}
@@ -168,11 +173,13 @@ function RoomItem({
   room,
   selected,
   muted,
+  net,
   onSelect,
 }: {
   room: Room;
   selected: boolean;
   muted: boolean;
+  net: Network | null;
   onSelect: (roomId: string) => void;
 }) {
   const unread = room.getUnreadNotificationCount() ?? 0;
@@ -188,6 +195,11 @@ function RoomItem({
     .join(" ");
   return (
     <button className={classes} onClick={() => onSelect(room.roomId)} title={muted ? `${room.roomId} (muted — /unmute)` : room.roomId}>
+      {net && (
+        <span className={`nettag ${net.key}`} title={net.label}>
+          {net.tag}
+        </span>
+      )}
       <span className="roomitem-name">{roomLabel(room)}</span>
       {muted ? <span className="mutemark">[m]</span> : unread > 0 && <span className="badge">{unread}</span>}
     </button>

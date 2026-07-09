@@ -15,6 +15,7 @@ import {
   type Session,
 } from "./matrix";
 import { notifyAllowed, showNotification } from "./notify";
+import { roomNetwork } from "./network";
 import { roomLabel } from "./format";
 import { sendFile } from "./media";
 import { FONT_SIZES, loadSettings, saveSettings, type Settings } from "./settings";
@@ -485,6 +486,14 @@ export default function App() {
             {selectedRoom ? (
               <>
                 <span className="roomname">{roomLabel(selectedRoom)}</span>
+                {(() => {
+                  const net = roomNetwork(client, selectedRoom);
+                  return net ? (
+                    <span className={`nettag ${net.key}`} title={net.label}>
+                      {net.tag}
+                    </span>
+                  ) : null;
+                })()}
                 {selectedRoom.hasEncryptionStateEvent() && <span className="mode"> [+e]</span>}
                 {topic && <span className="topic"> | {topic}</span>}
               </>

@@ -887,3 +887,36 @@ button.roomlist-header:hover {
   text-align: center;
   color: #bbb;
 }
+
+/* --- Netzwerk-Tags (Herkunft: Bridge oder fremder Server) --- */
+
+.nettag {
+  font-size: 0.8em;
+  line-height: 1.3;
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  margin: 0 5px 0 0;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.topicbar .nettag {
+  margin: 0 0 0 6px;
+}
+
+.nettag.whatsapp { color: #1fa855; }
+.nettag.telegram { color: #2aa3e0; }
+.nettag.signal   { color: #3a76f0; }
+.nettag.discord  { color: #5865f2; }
+.nettag.slack    { color: #e01e5a; }
+.nettag.instagram{ color: #d6408b; }
+.nettag.facebook { color: #0084ff; }
+.nettag.irc      { color: var(--dim); }
+.nettag.matrix   { color: var(--dim); }
+
+.netdomain {
+  color: var(--dim);
+  font-size: 0.85em;
+  opacity: 0.8;
+}

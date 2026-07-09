@@ -34,6 +34,12 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
   Sortierung umschaltbar (Aktivität ↔ a–z), collapse/expand all für alle
   Sektionen auf einmal, Mentions rot hervorgehoben, Einklapp-Zustand und
   Sortierung werden gespeichert.
+- **Netzwerk-Tags**: jeder Raum zeigt seine Herkunft als farbiges
+  Kürzel vor dem Namen und in der Topicleiste — `wa` `tg` `sig` `dc`
+  `sl` `ig` `fb` `irc` für Bridges (erkannt über das `m.bridge`-State-
+  Event der mautrix-Bridges, sonst über Bot-/Ghost-Mitglieder), bei
+  föderierten Räumen die Server-Kurzform; Spaces fremder Server tragen
+  `@domain` am Sektions-Header.
 - **Space-Browser** (`[…]` am Space-Header oder `/space [name]`):
   erkundet die komplette Space-Hierarchie inkl. Subspaces und noch
   nicht beigetretener Räume — mit Mitgliederzahl, Topic, ★ für
