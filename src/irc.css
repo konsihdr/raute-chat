@@ -697,6 +697,32 @@ button.roomlist-header:hover {
     padding-top: calc(3px + env(safe-area-inset-top));
   }
 
+  /* Schmaler Schirm: Server/User-Chunks ausblenden, sonst schieben sie
+     settings/logout aus der (overflow:hidden) Statusleiste */
+  .statusbar .chunk.ident {
+    display: none;
+  }
+
+  /* Settings-Dialog gestapelt statt Tabs-links */
+  .settings {
+    flex-direction: column;
+    width: 94vw;
+    height: min(560px, 92vh);
+  }
+
+  .settings-tabs {
+    flex-direction: row;
+    width: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    padding: 4px;
+  }
+
+  .settings-title {
+    display: none;
+  }
+
   .inputbar {
     padding-bottom: calc(4px + env(safe-area-inset-bottom));
   }

@@ -26,6 +26,7 @@ export function VerificationPanel({ request, onDone, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const attachedRef = useRef(false);
   const doneRef = useRef(false);
+  const startedRef = useRef(false);
 
   useEffect(() => {
     const onChange = () => {
@@ -33,6 +34,18 @@ export function VerificationPanel({ request, onDone, onClose }: Props) {
       if (request.phase === VerificationPhase.Done && !doneRef.current) {
         doneRef.current = true;
         onDone();
+      }
+      // Nach dem Annehmen (Ready) direkt SAS starten — wir können eh nur
+      // Emojis, ein extra Klick verwirrt nur. Der Initiator wartet, damit
+      // nicht beide Seiten gleichzeitig starten.
+      if (
+        request.phase === VerificationPhase.Ready &&
+        !request.initiatedByMe &&
+        !request.verifier &&
+        !startedRef.current
+      ) {
+        startedRef.current = true;
+        request.startVerification("m.sas.v1").catch((e) => setError(errorMessage(e)));
       }
       // Sobald eine Seite SAS gestartet hat, existiert der Verifier —
       // Emojis anzeigen und auf das Ergebnis warten.
@@ -119,10 +132,10 @@ export function VerificationPanel({ request, onDone, onClose }: Props) {
         </button>
       </>
     );
-  } else if (phase === VerificationPhase.Ready) {
+  } else if (phase === VerificationPhase.Ready && request.initiatedByMe) {
     body = (
       <>
-        <span>ready —</span>
+        <span>accepted —</span>
         <button
           className="linkbtn"
           onClick={() => void request.startVerification("m.sas.v1").catch((e) => setError(errorMessage(e)))}
@@ -137,7 +150,7 @@ export function VerificationPanel({ request, onDone, onClose }: Props) {
   } else {
     body = (
       <>
-        <span>waiting for your other device …{error ? ` (${error})` : ""}</span>
+        <span>waiting for your other device …</span>
         <button className="linkbtn" onClick={() => void request.cancel().catch(() => {})}>
           [cancel]
         </button>
@@ -145,5 +158,10 @@ export function VerificationPanel({ request, onDone, onClose }: Props) {
     );
   }
 
-  return <div className="verifybar">-!- verification: {body}</div>;
+  return (
+    <div className="verifybar">
+      -!- verification: {body}
+      {error && <span> — error: {error}</span>}
+    </div>
+  );
 }

@@ -382,8 +382,8 @@ export default function App() {
         <button className="linkbtn menubtn" onClick={() => setSidebarOpen((o) => !o)} title="channel list">
           [#]
         </button>
-        <span className="chunk">[{new URL(client.baseUrl).host}]</span>
-        <span className="chunk">[{me}]</span>
+        <span className="chunk ident">[{new URL(client.baseUrl).host}]</span>
+        <span className="chunk ident">[{me}]</span>
         {syncState !== "syncing" && syncState !== "prepared" && (
           <span className="chunk warn">[sync: {syncState}]</span>
         )}
