@@ -14,7 +14,7 @@ import {
   setRoomMuted,
   type Session,
 } from "./matrix";
-import { notifyAllowed, showNotification } from "./notify";
+import { isTauriApp, notifyAllowed, showNotification } from "./notify";
 import { roomNetwork } from "./network";
 import { roomLabel } from "./format";
 import { sendFile } from "./media";
@@ -119,6 +119,12 @@ export default function App() {
           tag: room.roomId,
           onClick: () => setSelectedRoomId(room.roomId),
         });
+        // Tauri kennt (Desktop) keine Klick-Callbacks — dort merken wir uns
+        // den Raum und springen hin, wenn die App gleich darauf den Fokus
+        // bekommt (macOS aktiviert die App beim Klick auf die Meldung).
+        if (isTauriApp) {
+          lastNotificationRef.current = { roomId: room.roomId, ts: Date.now() };
+        }
       });
       c.on(RoomEvent.Name, bump);
       c.on(RoomEvent.Receipt, bump);
@@ -222,6 +228,22 @@ export default function App() {
     const t = setTimeout(() => setFlash(null), 6000);
     return () => clearTimeout(t);
   }, [flash]);
+
+  // Zuletzt benachrichtigter Raum: bekommt die App kurz nach einer
+  // Benachrichtigung den Fokus, war das sehr wahrscheinlich der Klick
+  // darauf → in den Raum springen (Tauri hat keine Klick-Callbacks).
+  const lastNotificationRef = useRef<{ roomId: string; ts: number } | null>(null);
+  useEffect(() => {
+    const onFocus = () => {
+      const n = lastNotificationRef.current;
+      if (n && Date.now() - n.ts < 15000) {
+        setSelectedRoomId(n.roomId);
+      }
+      lastNotificationRef.current = null;
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
 
   // Eigene Tipp-Anzeige: gedrosselt senden (max. alle 3s), Stop sofort
   const typingSentRef = useRef(0);

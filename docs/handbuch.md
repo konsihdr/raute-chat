@@ -86,6 +86,8 @@ klappt die Nickliste auf/zu.
   `←`/`→` blättert durch alle Bilder des Raums, `Esc` schließt.
   In den Settings lassen sich Inline-Bilder abschalten (nur Links).
 - **Dateien/Audio/Video** sind Download-Links mit Dateinamen.
+- **Links** (http/https) in Nachrichten, Notices und Captions sind
+  anklickbar und öffnen im Standard-Browser.
 - **`— load older messages —`** lädt Historie nach (Scrollback).
   Auto-Scroll gilt nur, solange man unten ist.
 
@@ -159,8 +161,9 @@ In Element gemutete Räume erscheinen auch hier als gemutet.
   `system` = folgt dem OS), Schriftgröße, Inline-Bilder an/aus,
   Join/Leave-Zeilen an/aus (gegen Bridge-Spam)
 - **notifications**: Desktop-Benachrichtigungen nach den eigenen
-  Matrix-Push-Regeln (Mentions, DMs, …). Im Browser springt ein Klick
-  auf die Meldung in den Raum; in der Mac-App holt er die App nach vorn.
+  Matrix-Push-Regeln (Mentions, DMs, …). Ein Klick auf die Meldung
+  springt in den betreffenden Raum (in der Mac-App über eine
+  Fokus-Heuristik: der zuletzt gemeldete Raum wird gewählt).
 - **sessions**: Geräteliste mit Verifikationsstatus, Key-Backup-Status
 
 Einstellungen gelten **pro Gerät** (localStorage) — Mac dunkel,

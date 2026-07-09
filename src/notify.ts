@@ -13,6 +13,7 @@ import {
 const isTauri = "__TAURI_INTERNALS__" in window;
 const hasWebApi = typeof Notification !== "undefined";
 
+export const isTauriApp = isTauri;
 export const notificationsSupported = isTauri || hasWebApi;
 
 export type NotifyPermission = "granted" | "denied" | "default" | "unsupported";

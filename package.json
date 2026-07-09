@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@tauri-apps/plugin-notification": "^2.3.3",
+    "@tauri-apps/plugin-opener": "^2.5.4",
     "matrix-encrypt-attachment": "^1.0.3",
     "matrix-js-sdk": "^41.9.0",
     "react": "^19.2.7",

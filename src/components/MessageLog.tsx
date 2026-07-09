@@ -4,6 +4,7 @@ import { formatTime, nickColor } from "../format";
 import type { MediaContent } from "../media";
 import type { Settings } from "../settings";
 import { Lightbox, MediaLink, MxcImage } from "./MxcMedia";
+import { linkify } from "../linkify";
 
 interface Props {
   client: MatrixClient;
@@ -231,7 +232,7 @@ function renderEvent(
           className: "action",
           body: (
             <>
-              <span style={{ color }}>{`* ${nick}`}</span> {body}
+              <span style={{ color }}>{`* ${nick}`}</span> {linkify(body)}
             </>
           ),
         };
@@ -240,7 +241,7 @@ function renderEvent(
           className: "notice",
           body: (
             <>
-              -<span style={{ color }}>{nick}</span>- {body}
+              -<span style={{ color }}>{nick}</span>- {linkify(body)}
             </>
           ),
         };
@@ -262,7 +263,7 @@ function renderEvent(
                   label={`[image: ${filename ?? body ?? "attachment"}]`}
                 />
               )}
-              {caption && <span className="caption">{caption}</span>}
+              {caption && <span className="caption">{linkify(caption)}</span>}
             </>
           ),
         };
@@ -283,7 +284,7 @@ function renderEvent(
                 content={content as MediaContent}
                 label={`[${kind}: ${filename ?? body ?? "attachment"}]`}
               />
-              {caption && <span className="caption">{caption}</span>}
+              {caption && <span className="caption">{linkify(caption)}</span>}
             </>
           ),
         };
@@ -293,7 +294,7 @@ function renderEvent(
           className: "msg",
           body: (
             <>
-              <span className="nick" style={{ color }}>{`<${nick}>`}</span> {body}
+              <span className="nick" style={{ color }}>{`<${nick}>`}</span> {linkify(body)}
             </>
           ),
         };

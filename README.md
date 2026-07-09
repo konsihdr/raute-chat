@@ -68,9 +68,9 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
     Inline-Bilder aus (nur Links), Join/Leave-Zeilen ausblenden
     (gegen Bridge-Spam)
   - *notifications*: Desktop-Benachrichtigungen nach den eigenen
-    Matrix-Push-Regeln (Mentions, DMs); im Browser springt ein Klick in
-    den Raum, in der Mac-App (Tauri-Notification-Plugin) holt er nur die
-    App nach vorn
+    Matrix-Push-Regeln (Mentions, DMs); ein Klick springt in den Raum
+    (Mac-App: Fokus-Heuristik — bekommt die App binnen 15 s nach einer
+    Meldung den Fokus, wird der zuletzt gemeldete Raum ausgewählt)
   - *sessions*: Geräteliste mit Verifikationsstatus (✔/✘), Verifikation
     direkt anstoßen, Session umbenennen, Key-Backup-Status + Restore
 - **Nickliste** (`/names` oder Klick auf die `[Mitgliederzahl]` in der
