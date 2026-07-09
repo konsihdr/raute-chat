@@ -11,6 +11,16 @@ bestimmten Nutzer (inkl. Auto-Login) verteilen — per Ordner, Webserver oder
 One-Click-Installer. Die JavaScript-Basis (Vite + React + matrix-js-sdk)
 hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
 
+## Dokumentation
+
+- **[Handbuch](docs/handbuch.md)** — Bedienung: Oberfläche, alle
+  Slash-Kommandos, E2EE/Verifikation Schritt für Schritt, Mute,
+  Themes, iPhone-Bedienung
+- **[Betrieb](docs/betrieb.md)** — bauen & verteilen: Web-Build,
+  `config.json`/Installer, macOS- und iOS-App inkl. aller Stolperfallen
+- **[Architektur](docs/architektur.md)** — für Entwickler: Module,
+  Render-Modell, E2EE-/Medien-Pipeline, Tauri-Anpassungen
+
 ## Features (Stand jetzt)
 
 - Login nur mit `user:server` + Passwort — der Homeserver wird aus dem
