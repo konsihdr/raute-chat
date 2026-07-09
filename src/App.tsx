@@ -169,7 +169,11 @@ export default function App() {
           console.error("initRustCrypto failed", e);
           setFlash(`encryption unavailable: ${errorMessage(e)}`);
         }
-        await c.startClient({ initialSyncLimit: 50 });
+        try {
+          await c.startClient({ initialSyncLimit: 50 });
+        } catch (e) {
+          setFlash(`sync start failed: ${errorMessage(e)}`);
+        }
         // Nicht auf PREPARED warten: mit Sync-Cache stehen die Räume sofort,
         // ohne Cache füllt sich die Liste sichtbar im Hintergrund — besser
         // als ein minutenlanger "connecting"-Screen auf dem iPhone.
@@ -192,7 +196,11 @@ export default function App() {
       // bei jedem Seitenaufruf neu ein.
       const existing = loadSession();
       if (existing) {
-        void connect(existing);
+        connect(existing).catch((e) => {
+          // lieber Login-Maske mit Fehler als ein hängender Boot-Screen
+          setLoginError(`reconnect failed: ${errorMessage(e)}`);
+          setPhase("login");
+        });
         return;
       }
       if (cfg.autoLogin && cfg.homeserverUrl && cfg.userId && cfg.password) {

@@ -95,19 +95,35 @@ export async function loginWithPassword(
 export async function createMatrixClient(session: Session): Promise<sdk.MatrixClient> {
   // Sync-Cache in IndexedDB: Räume und Timelines überleben den Neustart —
   // die UI steht sofort, der eigentliche Sync läuft im Hintergrund weiter.
-  // Ohne den Cache dauerte der Start (v.a. auf dem iPhone) sichtbar lange.
-  const store = new sdk.IndexedDBStore({
-    indexedDB: window.indexedDB,
-    localStorage: window.localStorage,
-    dbName: "matrixclient-sync",
-  });
-  await store.startup();
+  // Der Cache ist aber nur ein Bonus: hängt oder scheitert das Öffnen
+  // (z.B. korrupte DB nach einem App-Update), darf das den Start nicht
+  // blockieren → Timeout + Fallback auf den Memory-Store, kaputte DB weg.
+  let store: sdk.IndexedDBStore | undefined;
+  try {
+    const idb = new sdk.IndexedDBStore({
+      indexedDB: window.indexedDB,
+      localStorage: window.localStorage,
+      dbName: "matrixclient-sync",
+    });
+    await Promise.race([
+      idb.startup(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("sync cache timeout")), 8000)),
+    ]);
+    store = idb;
+  } catch (e) {
+    console.warn("sync cache unavailable — falling back to memory store", e);
+    try {
+      window.indexedDB.deleteDatabase("matrixclient-sync");
+    } catch {
+      // dann eben beim nächsten Start
+    }
+  }
   return sdk.createClient({
     baseUrl: session.homeserverUrl,
     userId: session.userId,
     accessToken: session.accessToken,
     deviceId: session.deviceId,
-    store,
+    ...(store ? { store } : {}),
   });
 }
 
