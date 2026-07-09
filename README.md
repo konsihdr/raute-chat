@@ -165,6 +165,10 @@ Stolperfallen:
   WebSocket mit dem Tauri-CLI-Elternprozess — immer über
   `npx tauri ios build` (bzw. `ios dev`) bauen, sonst
   "Connection refused".
+- **`ENABLE_USER_SCRIPT_SANDBOXING` muss `NO` bleiben**: Xcodes
+  "Update to recommended settings" schaltet es ein, danach scheitert
+  die Rust-Phase mit "Operation not permitted" beim Lesen der
+  project.pbxproj.
 - Fürs Gerät braucht es eine einmal in Xcode angemeldete Apple-ID
   (Provisioning-Profil entsteht automatisch) und auf dem iPhone den
   Entwicklermodus.

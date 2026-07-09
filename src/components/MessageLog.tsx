@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { EventType, MsgType, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
+import { EventType, MsgType, RelationType, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
 import { formatTime, nickColor } from "../format";
 import type { MediaContent } from "../media";
 import type { Settings } from "../settings";
@@ -11,13 +11,44 @@ interface Props {
   settings: Settings;
 }
 
+const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🎉"];
+
 export function MessageLog({ client, room, settings }: Props) {
   const logRef = useRef<HTMLDivElement>(null);
   // true = am unteren Ende "festkleben", solange der Nutzer nicht hochscrollt
   const stickRef = useRef(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  // Event-ID, für die gerade die Schnell-Emoji-Auswahl offen ist
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
+  const me = client.getUserId() ?? "";
 
   const events = room.getLiveTimeline().getEvents();
+
+  // Reaktionen (m.annotation) aus der geladenen Timeline aggregieren:
+  // Ziel-Event → Emoji → Reaktions-Events
+  const reactions = new Map<string, Map<string, MatrixEvent[]>>();
+  for (const ev of events) {
+    if (ev.getType() !== EventType.Reaction || ev.isRedacted()) continue;
+    const rel = ev.getContent()["m.relates_to"] as
+      | { rel_type?: string; event_id?: string; key?: string }
+      | undefined;
+    if (rel?.rel_type !== RelationType.Annotation || !rel.event_id || !rel.key) continue;
+    const perKey = reactions.get(rel.event_id) ?? new Map<string, MatrixEvent[]>();
+    perKey.set(rel.key, [...(perKey.get(rel.key) ?? []), ev]);
+    reactions.set(rel.event_id, perKey);
+  }
+
+  const toggleReaction = (targetId: string, key: string, existing?: MatrixEvent[]) => {
+    setPickerFor(null);
+    const mine = existing?.find((e) => e.getSender() === me);
+    if (mine?.getId()) {
+      void client.redactEvent(room.roomId, mine.getId()!);
+    } else {
+      void client.sendEvent(room.roomId, EventType.Reaction, {
+        "m.relates_to": { rel_type: RelationType.Annotation, event_id: targetId, key },
+      });
+    }
+  };
 
   useEffect(() => {
     stickRef.current = true;
@@ -53,9 +84,45 @@ export function MessageLog({ client, room, settings }: Props) {
       {events.map((ev) => {
         const line = renderEvent(ev, room, client, settings);
         if (!line) return null;
+        const key = ev.getId() ?? `${ev.getTs()}-${ev.getSender()}`;
+        const id = ev.getId();
+        const reactable = id && ["msg", "action", "notice"].includes(line.className.split(" ")[0]);
+        const perKey = id ? reactions.get(id) : undefined;
         return (
-          <div key={ev.getId() ?? `${ev.getTs()}-${ev.getSender()}`} className={`line ${line.className}`}>
+          <div key={key} className={`line ${line.className}`}>
             <span className="ts">{formatTime(ev.getTs())}</span> {line.body}
+            {reactable && (
+              <>
+                {perKey &&
+                  [...perKey.entries()].map(([emoji, list]) => (
+                    <button
+                      key={emoji}
+                      className={list.some((e) => e.getSender() === me) ? "reaction mine" : "reaction"}
+                      title={list.map((e) => room.getMember(e.getSender() ?? "")?.name ?? e.getSender()).join(", ")}
+                      onClick={() => toggleReaction(id, emoji, list)}
+                    >
+                      {emoji} {list.length}
+                    </button>
+                  ))}
+                <button
+                  className="reactbtn"
+                  title="react"
+                  onClick={() => setPickerFor(pickerFor === id ? null : id)}
+                >
+                  [+]
+                </button>
+                {pickerFor === id &&
+                  QUICK_REACTIONS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      className="reaction"
+                      onClick={() => toggleReaction(id, emoji, perKey?.get(emoji))}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+              </>
+            )}
           </div>
         );
       })}
@@ -122,7 +189,10 @@ function renderEvent(
             </>
           ),
         };
-      case MsgType.Image:
+      case MsgType.Image: {
+        // MSC2530: gibt es filename UND davon abweichenden body, ist body die Caption
+        const filename = typeof content.filename === "string" ? content.filename : undefined;
+        const caption = filename && body && body !== filename ? body : undefined;
         return {
           className: "msg",
           body: (
@@ -131,21 +201,34 @@ function renderEvent(
               {settings.inlineImages ? (
                 <MxcImage client={client} content={content as MediaContent} />
               ) : (
-                <MediaLink client={client} content={content as MediaContent} label={`[image: ${body || "attachment"}]`} />
+                <MediaLink
+                  client={client}
+                  content={content as MediaContent}
+                  label={`[image: ${filename ?? body ?? "attachment"}]`}
+                />
               )}
+              {caption && <span className="caption">{caption}</span>}
             </>
           ),
         };
+      }
       case MsgType.File:
       case MsgType.Video:
       case MsgType.Audio: {
         const kind = String(content.msgtype).replace("m.", "");
+        const filename = typeof content.filename === "string" ? content.filename : undefined;
+        const caption = filename && body && body !== filename ? body : undefined;
         return {
           className: "msg",
           body: (
             <>
               <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
-              <MediaLink client={client} content={content as MediaContent} label={`[${kind}: ${body || "attachment"}]`} />
+              <MediaLink
+                client={client}
+                content={content as MediaContent}
+                label={`[${kind}: ${filename ?? body ?? "attachment"}]`}
+              />
+              {caption && <span className="caption">{caption}</span>}
             </>
           ),
         };

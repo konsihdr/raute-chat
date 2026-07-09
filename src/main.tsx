@@ -2,6 +2,20 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./irc.css";
 
+// iOS-Tastatur: die WKWebView verkleinert nur den Visual Viewport, nicht
+// das Layout — ohne Kopplung schiebt sich die Seite beim Fokussieren der
+// Eingabezeile aus dem Bildschirm. Höhe daher an den Visual Viewport
+// binden und Scroll-Versatz sofort zurücksetzen.
+const vv = window.visualViewport;
+if (vv) {
+  const apply = () => {
+    document.documentElement.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+    window.scrollTo(0, 0);
+  };
+  vv.addEventListener("resize", apply);
+  apply();
+}
+
 // Bewusst ohne StrictMode: dessen doppelte Effekt-Ausführung würde
 // den Matrix-Client (Login, Sync) doppelt starten.
 createRoot(document.getElementById("root")!).render(<App />);

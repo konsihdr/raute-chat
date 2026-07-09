@@ -24,6 +24,8 @@ body,
 #root {
   height: 100%;
   margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 body {
@@ -37,7 +39,7 @@ body {
 .app {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: var(--vvh, 100%);
 }
 
 .app.centered {
@@ -335,6 +337,7 @@ button.roomlist-header:hover {
 .inputbar .prompt {
   color: var(--accent);
   white-space: nowrap;
+  font-size: 0.85em;
 }
 
 .inputbar input {
@@ -676,6 +679,19 @@ button.roomlist-header:hover {
     font-size: 16px;
   }
 
+  /* Mobil: kein grüner Prompt, das Eingabefeld liegt schlicht als
+     dunkle Fläche auf der grauen Leiste */
+  .inputbar .prompt {
+    display: none;
+  }
+
+  .inputbar input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 8px;
+  }
+
   /* Notch / Home-Indicator freihalten */
   .statusbar {
     padding-top: calc(3px + env(safe-area-inset-top));
@@ -684,4 +700,50 @@ button.roomlist-header:hover {
   .inputbar {
     padding-bottom: calc(4px + env(safe-area-inset-bottom));
   }
+}
+
+/* --- Reaktionen & Bild-Captions --- */
+
+.reaction {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--dim);
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0 4px;
+  margin-left: 6px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.reaction:hover {
+  color: var(--fg);
+}
+
+.reaction.mine {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.reactbtn {
+  background: none;
+  border: none;
+  color: var(--dim);
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0 2px;
+  margin-left: 6px;
+  cursor: pointer;
+  opacity: 0.4;
+}
+
+.line:hover .reactbtn,
+.reactbtn:hover {
+  opacity: 1;
+  color: var(--fg);
+}
+
+.caption {
+  display: block;
 }

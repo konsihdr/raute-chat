@@ -16,6 +16,8 @@ import { decryptAttachment, encryptAttachment, type IEncryptedFile } from "matri
 /** Inhalt eines Medien-Events (m.image, m.file, m.sticker, …) */
 export interface MediaContent {
   body?: string;
+  /** Dateiname (MSC2530); wenn body davon abweicht, ist body eine Caption */
+  filename?: string;
   url?: string;
   file?: IEncryptedFile & { url: string };
   info?: { mimetype?: string; size?: number };
