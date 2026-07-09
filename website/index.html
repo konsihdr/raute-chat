@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark light">
+<title>MatrixClient — Handbuch</title>
+<style>
+/* ===== Paletten: identisch mit dem Client (irc.css) ===== */
+:root {
+  --bg: #0f0f13; --bg-alt: #14141a; --border: #26262e;
+  --fg: #c9c9c2; --dim: #6b6b74; --accent: #98c379;
+  --warn: #e5c07b; --error: #e06c75;
+  --bar-bg: #1c2a52; --bar-fg: #b9c5ec; --sel-bg: #232334;
+  --link: #61afef; --join: #4a7a4a; --part: #7a4a4a;
+  --font: ui-monospace, "JetBrains Mono", Menlo, Monaco, "Cascadia Mono", "Courier New", monospace;
+  --nick-0:#e06c75; --nick-1:#98c379; --nick-2:#e5c07b; --nick-3:#61afef;
+  --nick-4:#c678dd; --nick-5:#56b6c2; --nick-6:#d19a66; --nick-7:#f47fb0;
+}
+:root[data-theme="light"] {
+  --bg: #fbfbf7; --bg-alt: #f1f1e9; --border: #d9d9cd;
+  --fg: #26261f; --dim: #82827a; --accent: #3e7d1f;
+  --warn: #8a5d00; --error: #b3383f;
+  --bar-bg: #d7e0f6; --bar-fg: #24397a; --sel-bg: #e6e6d8;
+  --link: #1a6fc4; --join: #2e7d32; --part: #a04545;
+  --nick-0:#b3383f; --nick-1:#4a7d23; --nick-2:#9a6b00; --nick-3:#1a6fc4;
+  --nick-4:#8e44ad; --nick-5:#0f7f8b; --nick-6:#a15c1e; --nick-7:#c2185b;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font); font-size: 14px; line-height: 1.55;
+}
+a { color: var(--link); }
+
+/* ===== Statusleiste ===== */
+.statusbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; gap: 8px; align-items: center;
+  padding: 5px 10px; background: var(--bar-bg); color: var(--bar-fg);
+  white-space: nowrap; overflow: hidden;
+}
+.statusbar .spacer { flex: 1; }
+.linkbtn {
+  background: none; border: none; color: var(--bar-fg);
+  font: inherit; cursor: pointer; padding: 0;
+}
+.linkbtn:hover { text-decoration: underline; }
+.menubtn { display: none; font-weight: bold; }
+
+/* ===== Topicleiste ===== */
+.topicbar {
+  position: sticky; top: 29px; z-index: 5;
+  display: flex; gap: 6px; align-items: center;
+  padding: 4px 10px; background: var(--bar-bg); color: var(--bar-fg);
+  border-top: 1px solid rgba(0,0,0,.18);
+  white-space: nowrap; overflow: hidden;
+}
+.topicbar .roomname { font-weight: bold; }
+.topicbar .mode { color: var(--accent); }
+.topicbar .topic { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ===== Layout ===== */
+.main { display: flex; max-width: 1100px; margin: 0 auto; align-items: flex-start; }
+.nav {
+  position: sticky; top: 62px;
+  width: 230px; flex-shrink: 0;
+  max-height: calc(100vh - 62px); overflow-y: auto;
+  background: var(--bg-alt); border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border); padding: 6px 0 14px;
+}
+.nav-header { padding: 8px 12px 3px; color: var(--dim); }
+.nav a {
+  display: block; padding: 2px 12px 2px 20px;
+  color: var(--dim); text-decoration: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.nav a:hover { color: var(--fg); }
+.nav a.active { background: var(--sel-bg); color: var(--fg); }
+.content {
+  flex: 1; min-width: 0; padding: 14px 22px 40px;
+  border-right: 1px solid var(--border); background: var(--bg);
+}
+
+/* ===== Inhalt im Log-Stil ===== */
+section { margin-bottom: 34px; scroll-margin-top: 76px; }
+h2 { font-size: inherit; font-weight: bold; color: var(--accent); margin: 0 0 10px; }
+h2::before { content: "*** "; }
+h2::after  { content: " ***"; }
+h3 { font-size: inherit; color: var(--warn); margin: 18px 0 6px; }
+h3::before { content: "--- "; }
+p { margin: 8px 0; }
+.dim { color: var(--dim); }
+.ts { color: var(--dim); }
+kbd {
+  font: inherit; background: var(--bg-alt); border: 1px solid var(--border);
+  border-radius: 3px; padding: 0 5px;
+}
+code {
+  font: inherit; background: var(--bg-alt); border: 1px solid var(--border);
+  border-radius: 3px; padding: 0 4px;
+}
+table { border-collapse: collapse; margin: 10px 0; width: 100%; }
+th, td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; vertical-align: top; }
+th { color: var(--dim); font-weight: normal; background: var(--bg-alt); }
+
+/* Beispiel-Chatlog */
+.demo {
+  background: var(--bg-alt); border: 1px solid var(--border);
+  padding: 8px 12px; margin: 10px 0; overflow-x: auto;
+}
+.demo .line { white-space: pre-wrap; }
+.demo .nick { font-weight: bold; }
+.n0{color:var(--nick-0)} .n1{color:var(--nick-1)} .n2{color:var(--nick-2)}
+.n3{color:var(--nick-3)} .n4{color:var(--nick-4)} .n5{color:var(--nick-5)}
+.sys { color: var(--dim); }
+.joinline { color: var(--join); }
+.partline { color: var(--part); }
+.noticeline { color: var(--warn); }
+.actionline { font-style: italic; }
+.reaction {
+  border: 1px solid var(--border); border-radius: 3px;
+  color: var(--dim); font-size: .85em; padding: 0 4px; margin-left: 6px;
+}
+.reaction.mine { border-color: var(--accent); color: var(--accent); }
+
+/* Netzwerk-Tags */
+.nettag {
+  font-size: .8em; padding: 0 3px; border: 1px solid currentColor;
+  border-radius: 3px; margin-right: 5px; opacity: .9;
+}
+.nt-wa{color:#1fa855} .nt-tg{color:#2aa3e0} .nt-sig{color:#3a76f0}
+.nt-dc{color:#5865f2} .nt-sl{color:#e01e5a} .nt-ig{color:#d6408b}
+.nt-fb{color:#0084ff} .nt-mx{color:var(--dim)}
+
+.badge { color: var(--bg); background: var(--accent); border-radius: 2px; padding: 0 5px; }
+.badge.hl { background: var(--error); }
+.mutemark { color: var(--dim); font-style: italic; }
+
+/* ===== Fake-Eingabezeile ===== */
+.inputbar {
+  position: sticky; bottom: 0;
+  display: flex; gap: 6px; align-items: center;
+  max-width: 1100px; margin: 0 auto;
+  padding: 6px 12px; background: var(--bg-alt);
+  border: 1px solid var(--border); border-bottom: none;
+}
+.inputbar .prompt { color: var(--accent); font-size: .9em; white-space: nowrap; }
+.cursor { display: inline-block; width: .6em; background: var(--accent); animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ===== Mobil ===== */
+@media (max-width: 720px) {
+  .menubtn { display: inline; }
+  .main { position: relative; }
+  .nav {
+    position: fixed; top: 62px; bottom: 0; left: 0; z-index: 10;
+    width: min(78vw, 280px); max-height: none;
+    transform: translateX(-105%); transition: transform .2s ease;
+  }
+  body.nav-open .nav { transform: translateX(0); box-shadow: 0 0 24px rgba(0,0,0,.5); }
+  .content { border-right: none; padding: 12px 14px 40px; }
+  .statusbar .ident { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="statusbar">
+  <button class="menubtn linkbtn" onclick="document.body.classList.toggle('nav-open')">[#]</button>
+  <span class="ident">[matrixclient]</span>
+  <span class="ident">[docs]</span>
+  <span class="spacer"></span>
+  <button class="linkbtn" id="themebtn" onclick="cycleTheme()">theme: dark</button>
+</header>
+<div class="topicbar">
+  <span class="roomname">#handbuch</span>
+  <span class="mode">[+e]</span>
+  <span class="topic">| MatrixClient — ein Matrix-Client im IRC-Look, gebaut für Bridges (WhatsApp, Telegram, Signal, …)</span>
+</div>
+
+<div class="main">
+  <nav class="nav" id="nav">
+    <div class="nav-header">− docs (10)</div>
+    <a href="#start">#start</a>
+    <a href="#anmelden">#anmelden</a>
+    <a href="#oberflaeche">#oberfläche</a>
+    <a href="#nachrichten">#nachrichten</a>
+    <a href="#kommandos">#kommandos</a>
+    <a href="#verschluesselung">#verschlüsselung</a>
+    <a href="#stumm">#stummschalten</a>
+    <a href="#einstellungen">#einstellungen</a>
+    <a href="#iphone">#iphone</a>
+    <a href="#tipps">#tipps</a>
+  </nav>
+
+  <div class="content">
+
+  <section id="start">
+    <h2>start</h2>
+    <p>MatrixClient ist ein <a href="https://matrix.org">Matrix</a>-Client
+    mit dem Look klassischer IRC-Clients (irssi, mIRC): Nachrichten sind
+    Zeilen statt Bubbles, Räume sind Kanäle, Spaces sind Netzwerke.
+    Er ist gebaut für Setups mit Bridges — WhatsApp, Telegram, Signal,
+    Discord &amp; Co. landen alle in einer Oberfläche.</p>
+    <div class="demo">
+      <div class="line"><span class="ts">12:34</span> <span class="nick n3">&lt;alice&gt;</span> hat jemand das Protokoll von gestern?</div>
+      <div class="line"><span class="ts">12:34</span> <span class="actionline"><span class="n5">* bob</span> kramt in den Unterlagen</span></div>
+      <div class="line"><span class="ts">12:35</span> <span class="nick n5">&lt;bob&gt;</span> hier! protokoll.pdf <span class="reaction">👍 2</span> <span class="reaction mine">❤️ 1</span></div>
+      <div class="line"><span class="ts">12:35</span> <span class="noticeline">-signalbot- Nachricht zugestellt</span></div>
+      <div class="line"><span class="ts">12:36</span> <span class="joinline">--&gt; carol has joined</span></div>
+      <div class="line"><span class="ts">12:36</span> <span class="sys">*** alice has set the topic to: Orga-Kram</span></div>
+    </div>
+    <p>Es gibt den Client als Web-App, als macOS-App und als iOS-App —
+    alle mit demselben Funktionsumfang, inklusive
+    <a href="#verschluesselung">Ende-zu-Ende-Verschlüsselung</a>.</p>
+  </section>
+
+  <section id="anmelden">
+    <h2>anmelden</h2>
+    <p>Die Login-Maske hat nur zwei Felder — <strong>kein</strong> Server-Feld:</p>
+    <table>
+      <tr><th>user</th><td><code>alice:matrix.example.org</code> — der Server steckt hinter dem <code>:</code>. Auch <code>@alice:matrix.example.org</code> funktioniert.</td></tr>
+      <tr><th>password</th><td>dein Matrix-Passwort</td></tr>
+    </table>
+    <p>Der Client findet den Homeserver automatisch (<span class="dim">.well-known-Discovery,
+    sonst https://&lt;domain&gt;</span>). Nach dem ersten Login bleibst du angemeldet —
+    die Session läuft über ein Token, nicht über das gespeicherte Passwort.
+    <code>logout</code> oben rechts beendet sie.</p>
+    <p class="dim">Vorkonfigurierte Installationen (config.json mit autoLogin)
+    überspringen die Maske komplett.</p>
+  </section>
+
+  <section id="oberflaeche">
+    <h2>oberfläche</h2>
+    <h3>Statusleiste (oben)</h3>
+    <p>Server und eigene Matrix-ID, Sync-Warnungen, Meldungen
+    (<span class="noticeline">-!- …</span>) sowie <code>settings</code> und
+    <code>logout</code>. Auf dem iPhone öffnet <kbd>[#]</kbd> links die Raumliste.</p>
+
+    <h3>Raumliste (links)</h3>
+    <p>Spaces erscheinen wie IRC-Netzwerke als einklappbare Sektionen —
+    bei Bridges also eine Sektion pro Bridge. Räume ohne Space stehen
+    unter <code>channels</code>, Direktnachrichten unter <code>queries</code>.</p>
+    <div class="demo">
+      <div class="line">sort: activity&nbsp;&nbsp;collapse all</div>
+      <div class="line">− whatsapp (+49151…) (46)</div>
+      <div class="line">&nbsp;&nbsp;<span class="nettag nt-wa">wa</span>#familie <span class="badge">3</span></div>
+      <div class="line">&nbsp;&nbsp;<span class="nettag nt-wa">wa</span>#verein <span class="badge hl">1</span> <span class="dim">← Mention!</span></div>
+      <div class="line">− telegram (2)</div>
+      <div class="line">&nbsp;&nbsp;<span class="nettag nt-tg">tg</span><span class="mutemark">#nachrichtenflut [m]</span> <span class="dim">← stumm</span></div>
+      <div class="line">&nbsp;&nbsp;<span class="nettag nt-tg">tg</span>#freunde</div>
+      <div class="line">+ signal (4)</div>
+      <div class="line">− queries (2)</div>
+      <div class="line">&nbsp;&nbsp;<span class="nettag nt-sig">sig</span>Sebastian</div>
+    </div>
+    <p>Die farbigen <strong>Netzwerk-Tags</strong> zeigen die Herkunft jedes Raums:
+    <span class="nettag nt-wa">wa</span>WhatsApp,
+    <span class="nettag nt-tg">tg</span>Telegram,
+    <span class="nettag nt-sig">sig</span>Signal,
+    <span class="nettag nt-dc">dc</span>Discord,
+    <span class="nettag nt-sl">sl</span>Slack,
+    <span class="nettag nt-ig">ig</span>Instagram,
+    <span class="nettag nt-fb">fb</span>Messenger —
+    Räume fremder Matrix-Server tragen die Server-Kurzform.
+    <span class="badge">Zahl</span> = ungelesen, <span class="badge hl">rot</span> = du wurdest erwähnt,
+    <span class="mutemark">[m]</span> = stummgeschaltet.
+    <kbd>[…]</kbd> am Space-Header öffnet den Space-Browser zum Erkunden und Beitreten.</p>
+
+    <h3>Topicleiste</h3>
+    <p>Raumname, Netzwerk-Tag, <span class="mode" style="color:var(--accent)">[+e]</span>
+    wenn der Raum verschlüsselt ist, dann das Topic. Rechts:
+    <kbd>[i]</kbd> für die <strong>Rauminfo</strong> (Alias, Room-ID, Verschlüsselung,
+    Join-Regeln, …) und <kbd>[Mitgliederzahl]</kbd> für die Nickliste.</p>
+
+    <h3>Nickliste</h3>
+    <p>Rechte Spalte im mIRC-Stil, auf-/zuklappbar per <code>/names</code>:
+    <code>@</code> = Op (Power-Level ≥ 100), <code>+</code> = Voice (≥ 50),
+    sortiert nach Power-Level. Tooltip zeigt die Matrix-ID.</p>
+  </section>
+
+  <section id="nachrichten">
+    <h2>nachrichten</h2>
+    <table>
+      <tr><th>Zeile</th><th>Bedeutung</th></tr>
+      <tr><td><span class="nick n3">&lt;nick&gt;</span> text</td><td>normale Nachricht</td></tr>
+      <tr><td><span class="actionline"><span class="n3">* nick</span> text</span></td><td>Action (<code>/me</code>)</td></tr>
+      <tr><td><span class="noticeline">-nick- text</span></td><td>Notice (Bots)</td></tr>
+      <tr><td><span class="joinline">--&gt; nick has joined</span></td><td>Join <span class="dim">(abschaltbar)</span></td></tr>
+      <tr><td><span class="partline">&lt;-- nick has left</span></td><td>Leave / Kick / Ban</td></tr>
+      <tr><td><span class="sys">*** …</span></td><td>Status: Topic, Umbenennung, Einladung</td></tr>
+      <tr><td>text <span class="dim">(edited)</span></td><td>bearbeitete Nachricht — angezeigt wird der finale Text</td></tr>
+    </table>
+
+    <h3>Reaktionen</h3>
+    <p>Hinter Nachrichten stehen Reaktions-Pills wie
+    <span class="reaction">👍 2</span> — deine eigene ist
+    <span class="reaction mine">❤️ 1</span> grün. Klick auf eine Pill togglet
+    deine Reaktion; das dezente <kbd>[+]</kbd> an jeder Nachricht öffnet die
+    Schnellauswahl (👍 ❤️ 😂 😮 😢 🎉). Hover zeigt, wer reagiert hat.</p>
+
+    <h3>Bilder &amp; Dateien</h3>
+    <p>Bilder erscheinen als Thumbnail mit Caption. Ein Klick öffnet die
+    <strong>Lightbox</strong>: Vollbild, <kbd>←</kbd>/<kbd>→</kbd> blättert durch
+    alle Bilder des Raums, <kbd>Esc</kbd> schließt. Dateien, Audio und Video
+    sind Download-Links. Hochladen: <kbd>[+file]</kbd>, Bild aus der
+    Zwischenablage einfügen oder einfach ins Fenster ziehen.</p>
+
+    <h3>Historie</h3>
+    <p><code>— load older messages —</code> über dem Log lädt ältere
+    Nachrichten nach. Der Auto-Scroll klebt nur am Ende, solange du unten bist.</p>
+  </section>
+
+  <section id="kommandos">
+    <h2>kommandos</h2>
+    <table>
+      <tr><th>Kommando</th><th>Wirkung</th></tr>
+      <tr><td><code>/join #raum:server</code></td><td>Raum oder Space beitreten</td></tr>
+      <tr><td><code>/leave</code></td><td>aktuellen Raum verlassen</td></tr>
+      <tr><td><code>/me text</code></td><td>Action-Nachricht</td></tr>
+      <tr><td><code>/topic text</code></td><td>Topic setzen</td></tr>
+      <tr><td><code>/nick name</code></td><td>Anzeigenamen ändern</td></tr>
+      <tr><td><code>/space [name]</code></td><td>Space-Browser öffnen</td></tr>
+      <tr><td><code>/names</code></td><td>Nickliste ein-/ausblenden</td></tr>
+      <tr><td><code>/info</code></td><td>Rauminfo (Verschlüsselung, Alias, Netzwerk, …)</td></tr>
+      <tr><td><code>/mute</code> / <code>/unmute</code></td><td>Raum stumm / wieder laut — auf allen Geräten</td></tr>
+      <tr><td><code>/verify</code></td><td>Geräte-Verifikation starten</td></tr>
+      <tr><td><code>/settings</code></td><td>Einstellungen öffnen</td></tr>
+      <tr><td><code>/shrug [text]</code></td><td>¯\_(ツ)_/¯</td></tr>
+      <tr><td><code>/help</code></td><td>Kommandoliste anzeigen</td></tr>
+      <tr><td><code>//text</code></td><td>schickt Text, der mit / beginnt</td></tr>
+    </table>
+  </section>
+
+  <section id="verschluesselung">
+    <h2>verschlüsselung</h2>
+    <p>Verschlüsselte Räume erkennst du am
+    <span style="color:var(--accent)">[+e]</span> in der Topicleiste;
+    <code>/info</code> nennt auch den Algorithmus. Senden und Empfangen
+    funktioniert darin ganz normal.</p>
+    <h3>Neues Gerät verifizieren</h3>
+    <p>Damit ein neues Gerät die verschlüsselte Historie lesen kann:</p>
+    <table>
+      <tr><td>1</td><td>Auf dem <strong>neuen</strong> Gerät <code>/verify</code> tippen — oder von einem verifizierten Client (auch Element) eine Verifikation anstoßen.</td></tr>
+      <tr><td>2</td><td>Auf dem anderen Gerät erscheint ein gelbes Banner → <kbd>[accept]</kbd>. Die Emoji-Verifikation startet automatisch.</td></tr>
+      <tr><td>3</td><td>Auf <strong>beiden</strong> Geräten die Emojis vergleichen → <kbd>[they match]</kbd>.</td></tr>
+      <tr><td>4</td><td>Der Client holt die Schlüssel aus dem Key-Backup: <span class="noticeline">-!- key backup restored: 812/812 keys</span> — die Historie entschlüsselt sich.</td></tr>
+    </table>
+    <p class="dim">Alle Geräte und ihr Verifikationsstatus (✔/✘) stehen in
+    /settings → sessions.</p>
+  </section>
+
+  <section id="stumm">
+    <h2>stummschalten</h2>
+    <p><code>/mute</code> im Raum: keine Benachrichtigungen, keine Badges —
+    und zwar auf <strong>allen</strong> Geräten, auch in Element (die Regel
+    liegt serverseitig in deinem Account). Der Raum bleibt normal lesbar
+    und steht mit <span class="mutemark">[m]</span> in der Sidebar.
+    <code>/unmute</code> hebt es auf.</p>
+  </section>
+
+  <section id="einstellungen">
+    <h2>einstellungen</h2>
+    <p><code>/settings</code> oder Klick auf <code>settings</code> in der Statusleiste:</p>
+    <table>
+      <tr><th>account</th><td>Anzeigename und Avatar ändern</td></tr>
+      <tr><th>appearance</th><td>Theme (<code>dark</code> = irssi, <code>light</code> = Papier, <code>system</code> = folgt dem OS), Schriftgröße, Inline-Bilder an/aus, Join/Leave-Zeilen an/aus</td></tr>
+      <tr><th>notifications</th><td>Desktop-Benachrichtigungen nach deinen Matrix-Push-Regeln (Mentions, DMs)</td></tr>
+      <tr><th>sessions</th><td>Geräte mit Verifikationsstatus, Key-Backup, Session umbenennen</td></tr>
+    </table>
+    <p class="dim">Einstellungen gelten pro Gerät — Mac dunkel, iPhone hell
+    ist völlig okay. Probier den Theme-Knopf oben rechts auf dieser Seite.</p>
+  </section>
+
+  <section id="iphone">
+    <h2>iphone</h2>
+    <p>Die iOS-App ist derselbe Client im Hosentaschenformat:</p>
+    <p><kbd>[#]</kbd> in der Statusleiste öffnet die Raumliste als Drawer —
+    Raum antippen schließt sie wieder. Die Nickliste (über die
+    <kbd>[Mitgliederzahl]</kbd> in der Topicleiste) schiebt sich von rechts
+    über den Chat. Statusleiste und Eingabezeile respektieren Dynamic
+    Island und Home-Indicator.</p>
+    <p class="dim">Einschränkung: Push-Benachrichtigungen im Hintergrund
+    gibt es (noch) nicht — dafür braucht es Apples Push-Dienst, der Ausbau
+    ist geplant. Benachrichtigt wird, solange die App offen ist.</p>
+  </section>
+
+  <section id="tipps">
+    <h2>tipps</h2>
+    <table>
+      <tr><td><kbd>Enter</kbd></td><td>senden — mehr braucht es nicht</td></tr>
+      <tr><td><code>//huch</code></td><td>schickt „/huch" als Text statt als Kommando</td></tr>
+      <tr><td>Bild einfügen</td><td><kbd>⌘V</kbd> direkt in die Eingabezeile</td></tr>
+      <tr><td>Bild teilen</td><td>Datei einfach ins Fenster ziehen</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>schließt Lightbox, Rauminfo und Settings</td></tr>
+      <tr><td>collapse all</td><td>oben in der Sidebar: alle Sektionen auf einmal zu</td></tr>
+      <tr><td>Bridge-Spam</td><td>/settings → appearance → joins/parts aus</td></tr>
+    </table>
+  </section>
+
+  </div>
+</div>
+
+<footer class="inputbar">
+  <span class="prompt">[#handbuch] &lt;du&gt;</span>
+  <span>viel spaß!<span class="cursor">&nbsp;</span></span>
+</footer>
+
+<script>
+/* Theme: dark → light → system, gespeichert wie im Client */
+const THEMES = ["dark", "light", "system"];
+function applyTheme(t) {
+  const eff = t === "system"
+    ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
+    : t;
+  document.documentElement.dataset.theme = eff;
+  document.documentElement.style.colorScheme = eff;
+  document.getElementById("themebtn").textContent = "theme: " + t;
+}
+function cycleTheme() {
+  const cur = localStorage.getItem("docs.theme") ?? "dark";
+  const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
+  localStorage.setItem("docs.theme", next);
+  applyTheme(next);
+}
+matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
+  applyTheme(localStorage.getItem("docs.theme") ?? "dark");
+});
+applyTheme(localStorage.getItem("docs.theme") ?? "dark");
+
+/* Aktives Kapitel in der Nav markieren; mobil: Nav nach Klick schließen */
+const links = [...document.querySelectorAll(".nav a")];
+links.forEach((a) => a.addEventListener("click", () => document.body.classList.remove("nav-open")));
+const byId = Object.fromEntries(links.map((a) => [a.getAttribute("href").slice(1), a]));
+const spy = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (e.isIntersecting) {
+      links.forEach((a) => a.classList.remove("active"));
+      byId[e.target.id]?.classList.add("active");
+    }
+  }
+}, { rootMargin: "-20% 0px -70% 0px" });
+document.querySelectorAll("section[id]").forEach((s) => spy.observe(s));
+</script>
+</body>
+</html>
