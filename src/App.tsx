@@ -6,10 +6,12 @@ import {
   clearSession,
   createMatrixClient,
   errorMessage,
+  isRoomMuted,
   loadSession,
   loginWithPassword,
   resolveLogin,
   saveSession,
+  setRoomMuted,
   type Session,
 } from "./matrix";
 import { notifyAllowed, showNotification } from "./notify";
@@ -96,6 +98,8 @@ export default function App() {
       c.on(RoomEvent.Receipt, bump);
       c.on(RoomEvent.MyMembership, bump);
       c.on(ClientEvent.Room, bump);
+      // Push-Rules (z.B. /mute von einem anderen Gerät) kommen per Sync
+      c.on(ClientEvent.AccountData, bump);
       // Nachträglich entschlüsselte Events neu rendern
       c.on(MatrixEventEvent.Decrypted, bump);
       c.on(CryptoEvent.VerificationRequestReceived, (req) => setVerification(req));
@@ -284,6 +288,17 @@ export default function App() {
         setVerification(req);
         break;
       }
+      case "mute":
+      case "unmute": {
+        if (!selectedRoomId) return setFlash("no room selected");
+        const mute = cmd === "mute";
+        if (mute === isRoomMuted(client, selectedRoomId)) {
+          return setFlash(mute ? "room is already muted" : "room is not muted");
+        }
+        await setRoomMuted(client, selectedRoomId, mute);
+        setFlash(mute ? "room muted — no more notifications or badges" : "room unmuted");
+        break;
+      }
       case "settings":
         setShowSettings(true);
         break;
@@ -308,7 +323,7 @@ export default function App() {
         break;
       }
       case "help":
-        setFlash("commands: /join /leave /me /topic /nick /space /verify /settings /shrug /help");
+        setFlash("commands: /join /leave /me /topic /nick /space /mute /unmute /verify /settings /shrug /help");
         break;
       default:
         setFlash(`unknown command: /${cmd} (try /help)`);

@@ -101,6 +101,37 @@ export function createMatrixClient(session: Session): sdk.MatrixClient {
   });
 }
 
+/**
+ * Stummschalten à la Element: eine Override-Push-Rule mit der Raum-ID als
+ * rule_id und leeren Actions. Der Server zählt dann keine Notifications
+ * mehr für den Raum — Badges und Desktop-Benachrichtigungen verstummen.
+ */
+export function isRoomMuted(client: sdk.MatrixClient, roomId: string): boolean {
+  const rule = client.pushRules?.global?.override?.find((r) => r.rule_id === roomId);
+  return !!rule && rule.enabled !== false;
+}
+
+export async function setRoomMuted(
+  client: sdk.MatrixClient,
+  roomId: string,
+  muted: boolean,
+): Promise<void> {
+  if (muted) {
+    await client.addPushRule("global", sdk.PushRuleKind.Override, roomId, {
+      conditions: [{ kind: sdk.ConditionKind.EventMatch, key: "room_id", pattern: roomId }],
+      actions: [],
+    });
+  } else {
+    await client.deletePushRule("global", sdk.PushRuleKind.Override, roomId);
+  }
+  // lokale Regel-Kopie sofort aktualisieren, nicht erst mit dem nächsten Sync
+  try {
+    client.setPushRules(await client.getPushRules());
+  } catch {
+    // Sync liefert die Regeln ohnehin nach
+  }
+}
+
 export function errorMessage(e: unknown): string {
   if (e instanceof Error && e.message) return e.message;
   return String(e);

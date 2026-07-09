@@ -223,6 +223,15 @@ button.roomlist-header:hover {
   color: var(--warn);
 }
 
+.roomitem.muted {
+  opacity: 0.55;
+  font-style: italic;
+}
+
+.mutemark {
+  color: var(--dim);
+}
+
 .roomitem-name {
   flex: 1;
   overflow: hidden;

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { EventType, NotificationCountType, type MatrixClient, type Room } from "matrix-js-sdk";
+import { isRoomMuted } from "../matrix";
 import { roomLabel } from "../format";
 
 interface Props {
@@ -135,6 +136,7 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
                   key={`${section.key}:${room.roomId}`}
                   room={room}
                   selected={room.roomId === selectedRoomId}
+                  muted={isRoomMuted(client, room.roomId)}
                   onSelect={onSelect}
                 />
               ))}
@@ -165,10 +167,12 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
 function RoomItem({
   room,
   selected,
+  muted,
   onSelect,
 }: {
   room: Room;
   selected: boolean;
+  muted: boolean;
   onSelect: (roomId: string) => void;
 }) {
   const unread = room.getUnreadNotificationCount() ?? 0;
@@ -176,15 +180,16 @@ function RoomItem({
   const classes = [
     "roomitem",
     selected ? "selected" : "",
-    unread > 0 ? "unread" : "",
-    highlight > 0 ? "highlight" : "",
+    !muted && unread > 0 ? "unread" : "",
+    !muted && highlight > 0 ? "highlight" : "",
+    muted ? "muted" : "",
   ]
     .filter(Boolean)
     .join(" ");
   return (
-    <button className={classes} onClick={() => onSelect(room.roomId)} title={room.roomId}>
+    <button className={classes} onClick={() => onSelect(room.roomId)} title={muted ? `${room.roomId} (muted — /unmute)` : room.roomId}>
       <span className="roomitem-name">{roomLabel(room)}</span>
-      {unread > 0 && <span className="badge">{unread}</span>}
+      {muted ? <span className="mutemark">[m]</span> : unread > 0 && <span className="badge">{unread}</span>}
     </button>
   );
 }

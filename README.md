@@ -56,8 +56,13 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
   - *sessions*: Geräteliste mit Verifikationsstatus (✔/✘), Verifikation
     direkt anstoßen, Session umbenennen, Key-Backup-Status + Restore
 - Slash-Kommandos: `/join` `/leave` `/me` `/topic` `/nick` `/space`
-  `/verify` `/settings` `/shrug` `/help` (`//text` schickt einen mit `/`
-  beginnenden Text)
+  `/mute` `/unmute` `/verify` `/settings` `/shrug` `/help` (`//text`
+  schickt einen mit `/` beginnenden Text)
+- **Mute**: `/mute` legt (wie Element) eine Override-Push-Rule mit leeren
+  Actions für den Raum an — der Server zählt dann keine Notifications
+  mehr, Badges und Desktop-Benachrichtigungen verstummen auf allen
+  Geräten. Stumme Räume stehen kursiv/gedimmt mit `[m]` in der Sidebar;
+  `/unmute` hebt es auf.
 - Lesebestätigungen, Scrollback (ältere Nachrichten nachladen),
   Auto-Scroll nur solange man unten ist
 
