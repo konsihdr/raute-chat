@@ -6,15 +6,30 @@ import type { Settings } from "../settings";
 import { Lightbox, MediaLink, MxcImage } from "./MxcMedia";
 import { linkify } from "../linkify";
 
+export interface ReplyTarget {
+  eventId: string;
+  senderId: string;
+  nick: string;
+  excerpt: string;
+}
+
 interface Props {
   client: MatrixClient;
   room: Room;
   settings: Settings;
+  onUserClick: (userId: string) => void;
+  onReply: (target: ReplyTarget) => void;
 }
 
 const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🎉"];
 
-export function MessageLog({ client, room, settings }: Props) {
+/** Einzeiler-Auszug für Reply-Zitate */
+function excerptOf(text: string): string {
+  const oneLine = text.replace(/\s+/g, " ").trim();
+  return oneLine.length > 80 ? `${oneLine.slice(0, 80)}…` : oneLine;
+}
+
+export function MessageLog({ client, room, settings, onUserClick, onReply }: Props) {
   const logRef = useRef<HTMLDivElement>(null);
   // true = am unteren Ende "festkleben", solange der Nutzer nicht hochscrollt
   const stickRef = useRef(true);
@@ -124,6 +139,7 @@ export function MessageLog({ client, room, settings }: Props) {
           openImage: ev.getId() && imageIndex.has(ev.getId()!)
             ? () => setLightbox(imageIndex.get(ev.getId()!)!)
             : undefined,
+          onUserClick,
         });
         if (!line) return null;
         const key = ev.getId() ?? `${ev.getTs()}-${ev.getSender()}`;
@@ -153,6 +169,26 @@ export function MessageLog({ client, room, settings }: Props) {
                   onClick={() => setPickerFor(pickerFor === id ? null : id)}
                 >
                   [+]
+                </button>
+                <button
+                  className="reactbtn"
+                  title="reply"
+                  onClick={() =>
+                    onReply({
+                      eventId: id,
+                      senderId: ev.getSender() ?? "",
+                      nick: room.getMember(ev.getSender() ?? "")?.name ?? ev.getSender() ?? "?",
+                      excerpt: excerptOf(
+                        String(
+                          (replacement?.getContent()["m.new_content"] as { body?: string } | undefined)?.body ??
+                            ev.getContent().body ??
+                            "",
+                        ),
+                      ),
+                    })
+                  }
+                >
+                  [↩]
                 </button>
                 {pickerFor === id &&
                   QUICK_REACTIONS.map((emoji) => (
@@ -196,7 +232,11 @@ function renderEvent(
   room: Room,
   client: MatrixClient,
   settings: Settings,
-  extras: { replacement?: MatrixEvent; openImage?: () => void } = {},
+  extras: {
+    replacement?: MatrixEvent;
+    openImage?: () => void;
+    onUserClick?: (userId: string) => void;
+  } = {},
 ): { className: string; body: ReactNode } | null {
   if (ev.isRedacted()) return null;
 
@@ -204,6 +244,7 @@ function renderEvent(
   const sender = ev.getSender() ?? "?";
   const nick = room.getMember(sender)?.name ?? sender;
   const color = nickColor(sender);
+  const nickClick = extras.onUserClick ? () => extras.onUserClick!(sender) : undefined;
 
   // Nach erfolgreicher Entschlüsselung liefert getType() den Klartext-Typ,
   // die Branches unten greifen dann normal. Hier nur die Fehlerfälle:
@@ -232,7 +273,8 @@ function renderEvent(
           className: "action",
           body: (
             <>
-              <span style={{ color }}>{`* ${nick}`}</span> {linkify(body)}
+              <span className="nickclick" style={{ color }} onClick={nickClick}>{`* ${nick}`}</span>{" "}
+              {linkify(body)}
             </>
           ),
         };
@@ -241,7 +283,8 @@ function renderEvent(
           className: "notice",
           body: (
             <>
-              -<span style={{ color }}>{nick}</span>- {linkify(body)}
+              -<span className="nickclick" style={{ color }} onClick={nickClick}>{nick}</span>-{" "}
+              {linkify(body)}
             </>
           ),
         };
@@ -253,7 +296,7 @@ function renderEvent(
           className: "msg",
           body: (
             <>
-              <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
+              <span className="nick" style={{ color }} onClick={nickClick}>{`<${nick}>`}</span>{" "}
               {settings.inlineImages ? (
                 <MxcImage client={client} content={content as MediaContent} onOpen={extras.openImage} />
               ) : (
@@ -278,7 +321,7 @@ function renderEvent(
           className: "msg",
           body: (
             <>
-              <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
+              <span className="nick" style={{ color }} onClick={nickClick}>{`<${nick}>`}</span>{" "}
               <MediaLink
                 client={client}
                 content={content as MediaContent}
@@ -289,15 +332,40 @@ function renderEvent(
           ),
         };
       }
-      default:
+      default: {
+        // Rich Reply: Zitat-Fallback ("> …"-Zeilen) strippen und stattdessen
+        // eine kompakte ↳-Zeile über der Nachricht zeigen
+        const inReplyTo = (
+          content["m.relates_to"] as { "m.in_reply_to"?: { event_id?: string } } | undefined
+        )?.["m.in_reply_to"]?.event_id;
+        let displayBody = body;
+        let quote: { nick: string; excerpt: string } | null = null;
+        if (inReplyTo) {
+          displayBody = body.replace(/^(?:> .*\n?)+\n?/, "");
+          const target = room.findEventById(inReplyTo);
+          if (target) {
+            const tSender = target.getSender() ?? "?";
+            quote = {
+              nick: room.getMember(tSender)?.name ?? tSender,
+              excerpt: excerptOf(String(target.getContent().body ?? "…")),
+            };
+          }
+        }
         return {
           className: "msg",
           body: (
             <>
-              <span className="nick" style={{ color }}>{`<${nick}>`}</span> {linkify(body)}
+              {quote && (
+                <span className="replyquote">
+                  ↳ {quote.nick}: {quote.excerpt}
+                </span>
+              )}
+              <span className="nick" style={{ color }} onClick={nickClick}>{`<${nick}>`}</span>{" "}
+              {linkify(displayBody)}
             </>
           ),
         };
+      }
     }
   }
 
@@ -307,7 +375,7 @@ function renderEvent(
       className: "msg",
       body: (
         <>
-          <span className="nick" style={{ color }}>{`<${nick}>`}</span>{" "}
+          <span className="nick" style={{ color }} onClick={nickClick}>{`<${nick}>`}</span>{" "}
           {settings.inlineImages ? (
             <MxcImage client={client} content={content} onOpen={extras.openImage} />
           ) : (

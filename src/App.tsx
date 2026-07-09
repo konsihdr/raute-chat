@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ClientEvent, EventType, MatrixEventEvent, RoomEvent, RoomMemberEvent, type MatrixClient, type Room } from "matrix-js-sdk";
+import { ClientEvent, EventType, MatrixEventEvent, MsgType, RoomEvent, RoomMemberEvent, type MatrixClient, type Room } from "matrix-js-sdk";
 import { CryptoEvent, type VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js";
 import { loadConfig, type AppConfig } from "./config";
 import {
@@ -9,6 +9,7 @@ import {
   isRoomMuted,
   loadSession,
   loginWithPassword,
+  openDirectMessage,
   resolveLogin,
   saveSession,
   setRoomMuted,
@@ -22,6 +23,7 @@ import { FONT_SIZES, loadSettings, saveSettings, type Settings } from "./setting
 import { SettingsPanel } from "./components/SettingsPanel";
 import { MemberList } from "./components/MemberList";
 import { RoomInfo } from "./components/RoomInfo";
+import { UserInfo } from "./components/UserInfo";
 import { SpaceBrowser } from "./components/SpaceBrowser";
 import { LoginScreen } from "./components/LoginScreen";
 import { RoomList } from "./components/RoomList";
@@ -48,6 +50,15 @@ export default function App() {
   // IRC-Nickliste rechts ([names] bzw. /names), Sichtbarkeit bleibt gespeichert
   const [showMembers, setShowMembers] = useState(() => localStorage.getItem("matrixclient.members") === "1");
   const [showRoomInfo, setShowRoomInfo] = useState(false);
+  // Klick auf einen Nick (Log oder Nickliste) → User-Overlay
+  const [userInfo, setUserInfo] = useState<string | null>(null);
+  // Antworten: Ziel-Event für die nächste gesendete Nachricht
+  const [replyTo, setReplyTo] = useState<{
+    eventId: string;
+    senderId: string;
+    nick: string;
+    excerpt: string;
+  } | null>(null);
 
   const toggleMembers = () => {
     setShowMembers((v) => {
@@ -95,9 +106,9 @@ export default function App() {
   }, [settings.theme]);
 
   const connect = useCallback(
-    (session: Session) => {
+    async (session: Session) => {
       setPhase("connecting");
-      const c = createMatrixClient(session);
+      const c = await createMatrixClient(session);
       c.on(ClientEvent.Sync, (state) => {
         setSyncState(String(state).toLowerCase());
         if (String(state) === "PREPARED") setPhase("ready");
@@ -159,6 +170,10 @@ export default function App() {
           setFlash(`encryption unavailable: ${errorMessage(e)}`);
         }
         await c.startClient({ initialSyncLimit: 50 });
+        // Nicht auf PREPARED warten: mit Sync-Cache stehen die Räume sofort,
+        // ohne Cache füllt sich die Liste sichtbar im Hintergrund — besser
+        // als ein minutenlanger "connecting"-Screen auf dem iPhone.
+        setPhase("ready");
       })();
     },
     [bump],
@@ -177,14 +192,14 @@ export default function App() {
       // bei jedem Seitenaufruf neu ein.
       const existing = loadSession();
       if (existing) {
-        connect(existing);
+        void connect(existing);
         return;
       }
       if (cfg.autoLogin && cfg.homeserverUrl && cfg.userId && cfg.password) {
         try {
           const s = await loginWithPassword(cfg.homeserverUrl, cfg.userId, cfg.password);
           saveSession(s);
-          connect(s);
+          void connect(s);
           return;
         } catch (e) {
           setLoginError(`auto-login failed: ${errorMessage(e)}`);
@@ -222,6 +237,11 @@ export default function App() {
     lastReceiptRef.current = last.getId() ?? null;
     client.sendReadReceipt(last).catch(() => {});
   });
+
+  // Reply-Kontext gilt nur für den Raum, in dem er gesetzt wurde
+  useEffect(() => {
+    setReplyTo(null);
+  }, [selectedRoomId]);
 
   useEffect(() => {
     if (!flash) return;
@@ -261,13 +281,25 @@ export default function App() {
     }
   };
 
+  const handleOpenDM = async (userId: string) => {
+    if (!client) return;
+    setUserInfo(null);
+    try {
+      const roomId = await openDirectMessage(client, userId);
+      setSelectedRoomId(roomId);
+      setSidebarOpen(false);
+    } catch (e) {
+      setFlash(errorMessage(e));
+    }
+  };
+
   const handleLogin = async (userInput: string, password: string) => {
     setLoginError(null);
     try {
       const { user, homeserverUrl } = await resolveLogin(userInput, config.homeserverUrl);
       const s = await loginWithPassword(homeserverUrl, user, password);
       saveSession(s);
-      connect(s);
+      await connect(s);
     } catch (e) {
       setLoginError(errorMessage(e));
     }
@@ -428,6 +460,14 @@ export default function App() {
         if (selectedRoomId) await client.sendTextMessage(selectedRoomId, text.slice(1));
       } else if (text.startsWith("/")) {
         await runCommand(text.slice(1));
+      } else if (selectedRoomId && replyTo) {
+        // Rich Reply (m.in_reply_to) mit dem üblichen Zitat-Fallback im body
+        await client.sendMessage(selectedRoomId, {
+          msgtype: MsgType.Text,
+          body: `> <${replyTo.senderId}> ${replyTo.excerpt}\n\n${text}`,
+          "m.relates_to": { "m.in_reply_to": { event_id: replyTo.eventId } },
+        });
+        setReplyTo(null);
       } else if (selectedRoomId) {
         await client.sendTextMessage(selectedRoomId, text);
       }
@@ -552,7 +592,13 @@ export default function App() {
           </div>
           <div className="chatbody">
             {selectedRoom ? (
-              <MessageLog client={client} room={selectedRoom} settings={settings} />
+              <MessageLog
+                client={client}
+                room={selectedRoom}
+                settings={settings}
+                onUserClick={setUserInfo}
+                onReply={setReplyTo}
+              />
             ) : (
               <div className="log">
                 <div className="line system dim">
@@ -560,13 +606,25 @@ export default function App() {
                 </div>
               </div>
             )}
-            {showMembers && selectedRoom && <MemberList room={selectedRoom} />}
+            {showMembers && selectedRoom && (
+              <MemberList room={selectedRoom} onUserClick={setUserInfo} />
+            )}
           </div>
-          {typingNames.length > 0 && (
-            <div className="typingbar">
-              * {typingNames.join(", ")} {typingNames.length === 1 ? "is" : "are"} typing …
+          {replyTo && (
+            <div className="replybar">
+              ↳ replying to <span className="nick">{replyTo.nick}</span>: {replyTo.excerpt}
+              <button className="linkbtn" onClick={() => setReplyTo(null)}>
+                [x]
+              </button>
             </div>
           )}
+          {/* immer gerendert (feste Höhe) — sonst verdeckt das Erscheinen
+              der Tipp-Zeile die unterste Chat-Zeile */}
+          <div className="typingbar">
+            {typingNames.length > 0
+              ? `* ${typingNames.join(", ")} ${typingNames.length === 1 ? "is" : "are"} typing …`
+              : " "}
+          </div>
           <InputBar
             nick={nick}
             roomLabel={selectedRoom ? roomLabel(selectedRoom) : null}
@@ -578,6 +636,15 @@ export default function App() {
       </div>
       {showRoomInfo && selectedRoom && (
         <RoomInfo client={client} room={selectedRoom} onClose={() => setShowRoomInfo(false)} />
+      )}
+      {userInfo && (
+        <UserInfo
+          client={client}
+          userId={userInfo}
+          room={selectedRoom}
+          onClose={() => setUserInfo(null)}
+          onOpenDM={(id) => void handleOpenDM(id)}
+        />
       )}
       {browseSpace && (
         <SpaceBrowser

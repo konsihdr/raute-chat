@@ -81,6 +81,17 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
 - **Rauminfo** (`/info` oder `[i]`): Alias, Room-ID, Herkunfts-Netzwerk,
   Verschlüsselung (inkl. Algorithmus), Mitgliederzahl, eigenes
   Power-Level, Join-Regel, History-Sichtbarkeit, Raumversion, Topic.
+- **User-Info & Privatchat**: Klick auf einen Nick (im Log oder in der
+  Nickliste) zeigt Anzeigename, Matrix-ID und Power-Level;
+  `[private message]` öffnet den bestehenden DM-Raum oder legt einen
+  neuen verschlüsselten an (inkl. m.direct-Pflege).
+- **Antworten**: `[↩]` an jeder Nachricht zitiert sie (Reply-Leiste über
+  der Eingabe, `[x]` bricht ab); gesendet wird ein Rich Reply
+  (`m.in_reply_to` + Zitat-Fallback). Empfangene Replies zeigen eine
+  kompakte `↳ nick: zitat`-Zeile statt des Fallback-Blocks.
+- **Schneller Start**: Sync-Cache in IndexedDB — Räume und Timelines
+  stehen sofort beim Öffnen, der Sync läuft im Hintergrund weiter
+  (spürbar v.a. auf dem iPhone).
 - Slash-Kommandos: `/join` `/leave` `/me` `/topic` `/nick` `/space`
   `/names` `/info` `/mute` `/unmute` `/verify` `/settings` `/shrug`
   `/help` (`//text` schickt einen mit `/` beginnenden Text)

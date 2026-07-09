@@ -92,12 +92,22 @@ export async function loginWithPassword(
   };
 }
 
-export function createMatrixClient(session: Session): sdk.MatrixClient {
+export async function createMatrixClient(session: Session): Promise<sdk.MatrixClient> {
+  // Sync-Cache in IndexedDB: Räume und Timelines überleben den Neustart —
+  // die UI steht sofort, der eigentliche Sync läuft im Hintergrund weiter.
+  // Ohne den Cache dauerte der Start (v.a. auf dem iPhone) sichtbar lange.
+  const store = new sdk.IndexedDBStore({
+    indexedDB: window.indexedDB,
+    localStorage: window.localStorage,
+    dbName: "matrixclient-sync",
+  });
+  await store.startup();
   return sdk.createClient({
     baseUrl: session.homeserverUrl,
     userId: session.userId,
     accessToken: session.accessToken,
     deviceId: session.deviceId,
+    store,
   });
 }
 
@@ -130,6 +140,36 @@ export async function setRoomMuted(
   } catch {
     // Sync liefert die Regeln ohnehin nach
   }
+}
+
+/**
+ * Direktnachricht öffnen: existierenden DM-Raum (m.direct) wiederverwenden,
+ * sonst einen neuen verschlüsselten 1:1-Raum anlegen und in m.direct
+ * eintragen (damit alle Clients ihn als DM einsortieren).
+ */
+export async function openDirectMessage(client: sdk.MatrixClient, userId: string): Promise<string> {
+  const direct = {
+    ...((client.getAccountData(sdk.EventType.Direct)?.getContent() ?? {}) as Record<string, string[]>),
+  };
+  const existing = (direct[userId] ?? []).find(
+    (id) => client.getRoom(id)?.getMyMembership() === "join",
+  );
+  if (existing) return existing;
+  const res = await client.createRoom({
+    is_direct: true,
+    invite: [userId],
+    preset: sdk.Preset.TrustedPrivateChat,
+    initial_state: [
+      {
+        type: sdk.EventType.RoomEncryption,
+        state_key: "",
+        content: { algorithm: "m.megolm.v1.aes-sha2" },
+      },
+    ],
+  });
+  direct[userId] = [...(direct[userId] ?? []), res.room_id];
+  await client.setAccountData(sdk.EventType.Direct, direct);
+  return res.room_id;
 }
 
 export function errorMessage(e: unknown): string {

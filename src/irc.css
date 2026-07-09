@@ -852,6 +852,8 @@ button.roomlist-header:hover {
   padding: 0 10px 2px;
   color: var(--dim);
   font-style: italic;
+  /* feste Höhe: das Erscheinen der Zeile darf den Chat nicht stauchen */
+  min-height: calc(1.45em + 2px);
 }
 
 /* --- Lightbox --- */
@@ -1022,4 +1024,49 @@ button.roomlist-header:hover {
     z-index: 18;
     box-shadow: 0 0 24px rgba(0, 0, 0, 0.5);
   }
+}
+
+/* --- Replies & klickbare Nicks --- */
+
+.replybar {
+  padding: 0 10px 2px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.replybar .linkbtn {
+  margin-left: 8px;
+}
+
+.replyquote {
+  display: block;
+  color: var(--dim);
+}
+
+.line .nick,
+.line .nickclick {
+  cursor: pointer;
+}
+
+.line .nick:hover,
+.line .nickclick:hover {
+  text-decoration: underline;
+}
+
+button.memberitem {
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  display: flex;
+  gap: 2px;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.memberitem:hover {
+  background: var(--sel-bg);
 }
