@@ -38,6 +38,8 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [showSettings, setShowSettings] = useState(false);
   const [browseSpace, setBrowseSpace] = useState<Room | null>(null);
+  // Mobile: Raumliste als Drawer (Toggle [#] in der Statusleiste)
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Das SDK hält den Zustand (Räume, Timelines) selbst; wir lesen ihn beim
   // Rendern direkt aus dem Client und stoßen bei Events nur ein Re-Render an.
@@ -377,6 +379,9 @@ export default function App() {
   return (
     <div className="app">
       <header className="statusbar">
+        <button className="linkbtn menubtn" onClick={() => setSidebarOpen((o) => !o)} title="channel list">
+          [#]
+        </button>
         <span className="chunk">[{new URL(client.baseUrl).host}]</span>
         <span className="chunk">[{me}]</span>
         {syncState !== "syncing" && syncState !== "prepared" && (
@@ -398,17 +403,22 @@ export default function App() {
           onClose={() => setVerification(null)}
         />
       )}
-      <div className="main">
+      <div className={sidebarOpen ? "main sidebar-open" : "main"}>
+        <div className="drawer-backdrop" onClick={() => setSidebarOpen(false)} />
         <RoomList
           client={client}
           rooms={rooms}
           selectedRoomId={selectedRoomId}
-          onSelect={setSelectedRoomId}
+          onSelect={(roomId) => {
+            setSelectedRoomId(roomId);
+            setSidebarOpen(false);
+          }}
           onBrowseSpace={setBrowseSpace}
           onAcceptInvite={async (roomId) => {
             try {
               await client.joinRoom(roomId);
               setSelectedRoomId(roomId);
+              setSidebarOpen(false);
             } catch (e) {
               setFlash(errorMessage(e));
             }
