@@ -63,9 +63,17 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
     App nach vorn
   - *sessions*: Geräteliste mit Verifikationsstatus (✔/✘), Verifikation
     direkt anstoßen, Session umbenennen, Key-Backup-Status + Restore
+- **Nickliste** (`/names` oder Klick auf die `[Mitgliederzahl]` in der
+  Topicleiste):
+  rechte Spalte im mIRC-Stil, `@` = Op (PL ≥ 100), `+` = Voice (PL ≥ 50),
+  sortiert nach Power-Level; Sichtbarkeit wird gespeichert. Mobil als
+  Overlay von rechts.
+- **Rauminfo** (`/info` oder `[i]`): Alias, Room-ID, Herkunfts-Netzwerk,
+  Verschlüsselung (inkl. Algorithmus), Mitgliederzahl, eigenes
+  Power-Level, Join-Regel, History-Sichtbarkeit, Raumversion, Topic.
 - Slash-Kommandos: `/join` `/leave` `/me` `/topic` `/nick` `/space`
-  `/mute` `/unmute` `/verify` `/settings` `/shrug` `/help` (`//text`
-  schickt einen mit `/` beginnenden Text)
+  `/names` `/info` `/mute` `/unmute` `/verify` `/settings` `/shrug`
+  `/help` (`//text` schickt einen mit `/` beginnenden Text)
 - **Mute**: `/mute` legt (wie Element) eine Override-Push-Rule mit leeren
   Actions für den Raum an — der Server zählt dann keine Notifications
   mehr, Badges und Desktop-Benachrichtigungen verstummen auf allen
@@ -116,7 +124,8 @@ Zwei Stufen, beide brauchen serverseitig Vorbereitung:
       finalen Text mit "(edited)"-Marker statt `* …`-Duplikaten
 - [ ] Server-Thumbnails (s. Plan oben)
 - [ ] Antworten/Threads, Nachrichten bearbeiten (senden)
-- [ ] Mitgliederliste (IRC: `/names`), Suche
+- [x] Mitgliederliste (`/names`, IRC-Nickliste mit @/+), Rauminfo (`/info`)
+- [ ] Suche
 - [ ] 1:1-Voice (Legacy-VoIP + coturn), dann Element-Call-Widget (s. Plan)
 - [x] macOS-App via Tauri (s. unten); Windows/Linux später
 - [x] iOS-App via Tauri (s. unten): Mobile-Layout mit Raumlisten-Drawer,

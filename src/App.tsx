@@ -20,6 +20,8 @@ import { roomLabel } from "./format";
 import { sendFile } from "./media";
 import { FONT_SIZES, loadSettings, saveSettings, type Settings } from "./settings";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { MemberList } from "./components/MemberList";
+import { RoomInfo } from "./components/RoomInfo";
 import { SpaceBrowser } from "./components/SpaceBrowser";
 import { LoginScreen } from "./components/LoginScreen";
 import { RoomList } from "./components/RoomList";
@@ -43,6 +45,16 @@ export default function App() {
   const [browseSpace, setBrowseSpace] = useState<Room | null>(null);
   // Mobile: Raumliste als Drawer (Toggle [#] in der Statusleiste)
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // IRC-Nickliste rechts ([names] bzw. /names), Sichtbarkeit bleibt gespeichert
+  const [showMembers, setShowMembers] = useState(() => localStorage.getItem("matrixclient.members") === "1");
+  const [showRoomInfo, setShowRoomInfo] = useState(false);
+
+  const toggleMembers = () => {
+    setShowMembers((v) => {
+      localStorage.setItem("matrixclient.members", v ? "0" : "1");
+      return !v;
+    });
+  };
 
   // Das SDK hält den Zustand (Räume, Timelines) selbst; wir lesen ihn beim
   // Rendern direkt aus dem Client und stoßen bei Events nur ein Re-Render an.
@@ -333,6 +345,14 @@ export default function App() {
       case "settings":
         setShowSettings(true);
         break;
+      case "names":
+      case "users":
+        toggleMembers();
+        break;
+      case "info":
+        if (!selectedRoomId) return setFlash("no room selected");
+        setShowRoomInfo(true);
+        break;
       case "space":
       case "spaces": {
         const spaces = client
@@ -354,7 +374,7 @@ export default function App() {
         break;
       }
       case "help":
-        setFlash("commands: /join /leave /me /topic /nick /space /mute /unmute /verify /settings /shrug /help");
+        setFlash("commands: /join /leave /me /topic /nick /space /names /info /mute /unmute /verify /settings /shrug /help");
         break;
       default:
         setFlash(`unknown command: /${cmd} (try /help)`);
@@ -496,20 +516,30 @@ export default function App() {
                 })()}
                 {selectedRoom.hasEncryptionStateEvent() && <span className="mode"> [+e]</span>}
                 {topic && <span className="topic"> | {topic}</span>}
+                <span className="spacer" />
+                <button className="linkbtn" title="room info (/info)" onClick={() => setShowRoomInfo(true)}>
+                  [i]
+                </button>
+                <button className="linkbtn" title="toggle member list (/names)" onClick={toggleMembers}>
+                  [{selectedRoom.getJoinedMemberCount()}]
+                </button>
               </>
             ) : (
               <span className="dim">no room selected</span>
             )}
           </div>
-          {selectedRoom ? (
-            <MessageLog client={client} room={selectedRoom} settings={settings} />
-          ) : (
-            <div className="log">
-              <div className="line system dim">
-                *** Welcome to MatrixClient. Join a room with /join #room:server
+          <div className="chatbody">
+            {selectedRoom ? (
+              <MessageLog client={client} room={selectedRoom} settings={settings} />
+            ) : (
+              <div className="log">
+                <div className="line system dim">
+                  *** Welcome to MatrixClient. Join a room with /join #room:server
+                </div>
               </div>
-            </div>
-          )}
+            )}
+            {showMembers && selectedRoom && <MemberList room={selectedRoom} />}
+          </div>
           {typingNames.length > 0 && (
             <div className="typingbar">
               * {typingNames.join(", ")} {typingNames.length === 1 ? "is" : "are"} typing …
@@ -524,6 +554,9 @@ export default function App() {
           />
         </section>
       </div>
+      {showRoomInfo && selectedRoom && (
+        <RoomInfo client={client} room={selectedRoom} onClose={() => setShowRoomInfo(false)} />
+      )}
       {browseSpace && (
         <SpaceBrowser
           client={client}
