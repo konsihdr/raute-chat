@@ -1,9 +1,9 @@
 ---
 name: verify
-description: MatrixClient bauen, als Mac-App starten und am laufenden UI verifizieren
+description: Raute Chat bauen, als Mac-App starten und am laufenden UI verifizieren
 ---
 
-# MatrixClient verifizieren
+# Raute Chat verifizieren
 
 ## Bauen & Starten
 
@@ -11,17 +11,21 @@ description: MatrixClient bauen, als Mac-App starten und am laufenden UI verifiz
 npm run build           # Web-Build nach dist/ (tsc + vite)
 npm run tauri dev       # Desktop-App im Dev-Modus (lädt localhost:5173)
 npm run tauri build     # Release: .app + .dmg (dauert ~1 min nach Erst-Build)
-open src-tauri/target/release/bundle/macos/MatrixClient.app
+open "src-tauri/target/release/bundle/macos/Raute Chat.app"
 ```
 
-Bundles landen in `src-tauri/target/release/bundle/{macos,dmg}/`.
-Nur Web-Änderungen testen: `npm run dev` + Browser reicht oft.
+Bundles landen in `src-tauri/target/release/bundle/{macos,dmg}/`;
+iOS: `npx tauri ios build --export-method debugging` →
+`src-tauri/gen/apple/build/arm64/Raute Chat.ipa`, installieren per
+`xcrun devicectl device install app --device <ID> <ipa>`
+(Bundle-ID `chat.raute.app`). Nur Web-Änderungen testen:
+`npm run dev` + Browser reicht oft.
 
 ## Evidenz vom laufenden UI holen
 
 `screencapture` scheitert ohne Bildschirmaufnahme-Berechtigung fürs Terminal
 ("could not create image"). Stattdessen funktioniert der **Accessibility-Baum**
-(Berechtigung ist erteilt): PID via `pgrep -f MatrixClient.app`, dann
+(Berechtigung ist erteilt): PID via `pgrep -f "Raute Chat.app"`, dann
 
 ```applescript
 tell application "System Events"

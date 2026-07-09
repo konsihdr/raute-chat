@@ -1,4 +1,4 @@
-# MatrixClient — Handbuch
+# Raute Chat — Handbuch
 
 Bedienungsanleitung für den Client. Bauen/Verteilen steht in
 [betrieb.md](betrieb.md), Interna in [architektur.md](architektur.md).

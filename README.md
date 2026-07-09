@@ -1,4 +1,4 @@
-# MatrixClient
+# Raute Chat
 
 Ein Matrix-Client mit IRC-Look-and-Feel — gebaut für den Betrieb gegen einen
 eigenen [Synapse](https://github.com/element-hq/synapse)-Homeserver, aber mit
@@ -162,8 +162,8 @@ funktionieren darin unverändert.
 ```sh
 npm run tauri dev     # Desktop-App gegen den Vite-Dev-Server
 npm run tauri build   # Release-Build:
-                      #   src-tauri/target/release/bundle/macos/MatrixClient.app
-                      #   src-tauri/target/release/bundle/dmg/MatrixClient_*.dmg
+                      #   src-tauri/target/release/bundle/macos/Raute\ Chat.app
+                      #   src-tauri/target/release/bundle/dmg/Raute\ Chat_*.dmg
 ```
 
 Voraussetzungen: Rust-Toolchain (`rustup default stable`) und Xcode
@@ -189,7 +189,7 @@ berücksichtigt.
 npx tauri ios build --export-method debugging   # baut die IPA
 xcrun devicectl list devices                    # Geräte-ID des iPhones
 xcrun devicectl device install app --device <ID> \
-  src-tauri/gen/apple/build/arm64/MatrixClient.ipa
+  src-tauri/gen/apple/build/"arm64/Raute Chat.ipa"
 ```
 
 Stolperfallen:

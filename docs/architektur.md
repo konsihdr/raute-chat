@@ -1,4 +1,4 @@
-# MatrixClient — Architektur
+# Raute Chat — Architektur
 
 Für Entwickler (und das zukünftige Ich). Bedienung: [handbuch.md](handbuch.md),
 Bauen/Verteilen: [betrieb.md](betrieb.md).
@@ -68,7 +68,7 @@ App-Code außer den unten genannten Stellen.
 ## Tauri (src-tauri/)
 
 - `tauri.conf.json`: Fenster (dragDropEnabled: false!), Bundle-Identifier
-  `de.konsi.matrixclient`, `bundle.iOS.developmentTeam`.
+  `chat.raute.app`, `bundle.iOS.developmentTeam`.
 - `src/lib.rs`: registriert `tauri_plugin_notification` (+ Log im Debug).
 - `gen/apple/`: generiertes Xcode-Projekt (committet). Handangepasst:
   - `Sources/app/main.mm`: legt die WKWebView-Scrollview still

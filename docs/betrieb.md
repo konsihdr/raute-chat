@@ -1,4 +1,4 @@
-# MatrixClient — Bauen, Verteilen, Betreiben
+# Raute Chat — Bauen, Verteilen, Betreiben
 
 Bedienung steht im [handbuch.md](handbuch.md), Interna in
 [architektur.md](architektur.md).
@@ -53,8 +53,8 @@ Voraussetzungen: Rust (`rustup default stable`), Xcode.
 ```sh
 npm run tauri dev     # Desktop-App gegen den Vite-Dev-Server
 npm run tauri build   # Release:
-                      #   src-tauri/target/release/bundle/macos/MatrixClient.app
-                      #   src-tauri/target/release/bundle/dmg/MatrixClient_*.dmg
+                      #   src-tauri/target/release/bundle/macos/Raute\ Chat.app
+                      #   src-tauri/target/release/bundle/dmg/Raute\ Chat_*.dmg
 ```
 
 - Eine `config.json` in `dist/` **vor** dem `tauri build` wird in die
@@ -78,8 +78,8 @@ iPhone mit aktiviertem Entwicklermodus.
 npx tauri ios build --export-method debugging   # baut die signierte IPA
 xcrun devicectl list devices                    # Geräte-ID ermitteln
 xcrun devicectl device install app --device <ID> \
-  src-tauri/gen/apple/build/arm64/MatrixClient.ipa
-xcrun devicectl device process launch --device <ID> de.konsi.matrixclient
+  src-tauri/gen/apple/build/"arm64/Raute Chat.ipa"
+xcrun devicectl device process launch --device <ID> chat.raute.app
 ```
 
 ### Stolperfallen (alle selbst erlebt)

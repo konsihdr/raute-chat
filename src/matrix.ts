@@ -82,7 +82,7 @@ export async function loginWithPassword(
   const res = await tmp.login("m.login.password", {
     identifier: { type: "m.id.user", user },
     password,
-    initial_device_display_name: "MatrixClient (Web)",
+    initial_device_display_name: "Raute Chat",
   });
   return {
     homeserverUrl,

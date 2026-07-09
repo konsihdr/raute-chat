@@ -440,7 +440,7 @@ export default function App() {
     return (
       <div className="app centered">
         <div className="boot">
-          <div className="logintitle">*** MatrixClient ***</div>
+          <div className="logintitle">*** raute chat ***</div>
           <p className="dim">
             {phase === "boot" ? "loading configuration …" : "connecting & syncing …"}
           </p>
@@ -556,7 +556,7 @@ export default function App() {
             ) : (
               <div className="log">
                 <div className="line system dim">
-                  *** Welcome to MatrixClient. Join a room with /join #room:server
+                  *** Welcome to Raute Chat. Join a room with /join #room:server
                 </div>
               </div>
             )}

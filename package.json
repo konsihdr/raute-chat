@@ -1,9 +1,9 @@
 {
-  "name": "matrixclient",
+  "name": "raute-chat",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Ein IRC-artiger Matrix-Client, vorkonfigurierbar für One-Click-Verteilung",
+  "description": "Raute Chat — ein Matrix-Client im IRC-Look, vorkonfigurierbar für One-Click-Verteilung",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

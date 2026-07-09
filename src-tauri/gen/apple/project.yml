@@ -1,6 +1,6 @@
 name: app
 options:
-  bundleIdPrefix: de.konsi.matrixclient
+  bundleIdPrefix: chat.raute.app
   deploymentTarget:
     iOS: 14.0
 fileGroups: [../../src]
@@ -10,8 +10,8 @@ configs:
 settingGroups:
   app:
     base:
-      PRODUCT_NAME: MatrixClient
-      PRODUCT_BUNDLE_IDENTIFIER: de.konsi.matrixclient
+      PRODUCT_NAME: Raute Chat
+      PRODUCT_BUNDLE_IDENTIFIER: chat.raute.app
       DEVELOPMENT_TEAM: SBHCCJY972
 targetTemplates:
   app:

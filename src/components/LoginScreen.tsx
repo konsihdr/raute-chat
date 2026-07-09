@@ -31,7 +31,7 @@ export function LoginScreen({ config, error, onLogin }: Props) {
   return (
     <div className="app centered">
       <form className="loginbox" onSubmit={submit}>
-        <div className="logintitle">*** MatrixClient — connect ***</div>
+        <div className="logintitle">*** raute chat — connect ***</div>
         <label>
           <span>user</span>
           <input
