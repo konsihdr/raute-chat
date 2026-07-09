@@ -13,6 +13,9 @@ if (vv) {
     window.scrollTo(0, 0);
   };
   vv.addEventListener("resize", apply);
+  // Falls iOS die Seite doch verschiebt (z.B. Fokus-Scroll): sofort zurück
+  vv.addEventListener("scroll", apply);
+  window.addEventListener("scroll", () => window.scrollTo(0, 0));
   apply();
 }
 
