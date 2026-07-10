@@ -151,6 +151,12 @@ Zwei Stufen, beide brauchen serverseitig Vorbereitung:
 - [x] macOS-App via Tauri (s. unten); Windows/Linux später
 - [x] iOS-App via Tauri (s. unten): Mobile-Layout mit Raumlisten-Drawer,
       Deploy aufs eigene iPhone per devicectl
+- [x] Web-App als PWA (app.raute.chat): installierbar mit Manifest +
+      App-Icon, Standalone-Modus, konservativer Service Worker
+      (network-first für index/config, cache-first für gehashte Assets)
+- [ ] Android-App via Tauri (`tauri android init/build` — Codebasis und
+      Icons liegen bereit; fehlt: Android SDK + NDK + Rust-Targets,
+      am einfachsten über Android Studio, dann ANDROID_HOME setzen)
 - [x] Desktop-Benachrichtigungen in der Mac-App (Tauri-Notification-Plugin —
       die Web-Notification-API gibt es in der WKWebView nicht)
 

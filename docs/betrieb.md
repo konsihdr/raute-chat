@@ -120,6 +120,13 @@ Für `app.raute.chat` ohne `config.json` deployen — Besucher bekommen die
 leere Login-Maske und melden sich mit `user:server` an. Der Homeserver
 braucht offene CORS-Header (Synapse-Standard).
 
+Die Web-App ist eine **PWA**: über HTTPS ausgeliefert ist sie am Handy
+("Zum Home-Bildschirm") und im Desktop-Browser installierbar — eigenes
+Icon, Standalone-Fenster. Der Service Worker (`public/sw.js`) cached
+bewusst konservativ: `index.html`/`config.json` network-first (Updates
+kommen sofort an), nur die content-gehashten `/assets/` cache-first.
+In den Tauri-Apps wird er gar nicht erst registriert.
+
 ## Updates einspielen
 
 Der Client hat keinen Auto-Updater. Nach Änderungen:

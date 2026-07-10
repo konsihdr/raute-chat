@@ -22,6 +22,18 @@ if (vv) {
   apply();
 }
 
+// PWA: Service Worker nur im Browser registrieren — in den Tauri-Apps
+// (WKWebView, eigenes Caching überflüssig) und im Dev-Modus nicht.
+if (
+  "serviceWorker" in navigator &&
+  !("__TAURI_INTERNALS__" in window) &&
+  import.meta.env.PROD
+) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+
 // Bewusst ohne StrictMode: dessen doppelte Effekt-Ausführung würde
 // den Matrix-Client (Login, Sync) doppelt starten.
 createRoot(document.getElementById("root")!).render(<App />);
