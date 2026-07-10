@@ -157,6 +157,18 @@ Zwei Stufen, beide brauchen serverseitig Vorbereitung:
 - [ ] Android-App via Tauri (`tauri android init/build` — Codebasis und
       Icons liegen bereit; fehlt: Android SDK + NDK + Rust-Targets,
       am einfachsten über Android Studio, dann ANDROID_HOME setzen)
+
+**Fokus seit 2026-07-10: die Web-App (app.raute.chat).** iOS/TestFlight
+und APNs-Push sind pausiert (Stand: App-Seite komplett, Sygnal-Setup
+in server/sygnal/, Sandbox-Schalter VITE_PUSH_SANDBOX). Nächste
+Web-Ausbaustufen:
+
+- [ ] Suche (Räume + Nachrichten)
+- [ ] Threads & Nachrichten bearbeiten (senden)
+- [ ] WebPush im Browser (Sygnal-WebPush-Pushkin + Service Worker —
+      Benachrichtigungen auch bei geschlossenem Tab)
+- [ ] Server-Thumbnails & Upload-Verkleinerung
+- [ ] 1:1-Voice (coturn), dann Element-Call-Widget
 - [x] Desktop-Benachrichtigungen in der Mac-App (Tauri-Notification-Plugin —
       die Web-Notification-API gibt es in der WKWebView nicht)
 
