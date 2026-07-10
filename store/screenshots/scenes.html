@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Store-Screenshots</title>
+<!-- Das echte Stylesheet der App — Screenshots = echter Look -->
+<link rel="stylesheet" href="../../src/irc.css">
+<style>
+  /* Gerätemaß: 440×956 CSS-px (iPhone 6,9"), gerendert mit DPR 3 → 1320×2868.
+     Feste Box statt Viewport-Maßen: das alte Chrome-Headless erzwingt min.
+     500px Fensterbreite und zieht oben Browser-Chrome ab — der Screenshot-
+     Canvas ist aber exakt window-size × DPR. */
+  html, body { width: 440px; height: 956px; overflow: hidden; margin: 0; }
+  #root { width: 440px; height: 956px; }
+  .app { height: 956px; }
+  /* Dynamic-Island-/Home-Bereich andeuten wie auf dem Gerät */
+  .statusbar { padding-top: 62px; }
+  .inputbar { padding-bottom: 30px; }
+  .scene { display: none; height: 100%; }
+  .scene.active { display: flex; flex-direction: column; }
+  /* Drawer-Szene: Sidebar sichtbar wie im geöffneten Zustand */
+  .main.sidebar-open .roomlist { transform: none; }
+  /* Laufendes Gespräch: Nachrichten kleben unten wie im echten Chat */
+  .scene .log { display: flex; flex-direction: column; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<div id="root">
+
+<!-- ============ Szene 1: Chat (dunkel) ============ -->
+<div class="scene app" id="chat-dark">
+  <header class="statusbar">
+    <button class="linkbtn menubtn" style="display:inline;font-weight:bold">[#]</button>
+    <span class="spacer"></span>
+    <button class="linkbtn">settings</button>
+    <button class="linkbtn">logout</button>
+  </header>
+  <div class="main">
+    <section class="chat">
+      <div class="topicbar">
+        <span class="roomname">#werkstatt</span>
+        <span class="mode">[+e]</span>
+        <span class="topic">| Projekte, Kaffee &amp; Code</span>
+        <span class="spacer"></span>
+        <button class="linkbtn">[i]</button>
+        <button class="linkbtn">[12]</button>
+      </div>
+      <div class="chatbody">
+        <div class="log">
+          <div class="line msg"><span class="ts">17:41</span> <span class="nick" style="color:var(--nick-5)">&lt;jonas&gt;</span> hat jemand noch M4-Schrauben da?</div>
+          <div class="line msg"><span class="ts">17:42</span> <span class="nick" style="color:var(--nick-0)">&lt;markus&gt;</span> ganze Kiste, bring ich mit</div>
+          <div class="line msg"><span class="ts">17:44</span> <span class="nick" style="color:var(--nick-4)">&lt;anna&gt;</span> der Lasercutter ist wieder frei, falls jemand braucht</div>
+          <div class="line msg"><span class="ts">17:47</span> <span class="nick" style="color:var(--nick-3)">&lt;lisa&gt;</span> Firmware-Update am Drucker lief übrigens sauber durch <button class="reaction">👌 2</button></div>
+          <div class="line msg"><span class="ts">17:51</span> <span class="nick" style="color:var(--nick-0)">&lt;markus&gt;</span> Doku dazu liegt im Wiki: https://wiki.werkstatt.example/drucker</div>
+          <div class="line system"><span class="ts">17:58</span> *** lisa has set the topic to: Projekte, Kaffee &amp; Code</div>
+          <div class="line system join"><span class="ts">18:01</span> --&gt; jonas has joined</div>
+          <div class="line msg"><span class="ts">18:02</span> <span class="nick" style="color:var(--nick-3)">&lt;lisa&gt;</span> der 3D-Druck ist durch — erster Versuch sitzt! <button class="reaction">🎉 3</button><button class="reaction mine">👍 1</button></div>
+          <div class="line msg"><span class="ts">18:03</span> <span class="replyquote">↳ lisa: der 3D-Druck ist durch — erster Versuch sitzt!</span><span class="nick" style="color:var(--nick-5)">&lt;jonas&gt;</span> zeig her, Fotos!</div>
+          <div class="line action"><span class="ts">18:03</span> <span style="color:var(--nick-0)">* markus</span> holt schon mal den Kaffee</div>
+          <div class="line msg"><span class="ts">18:04</span> <span class="nick" style="color:var(--nick-3)">&lt;lisa&gt;</span> kommt gleich, Kamera lädt <span class="dim">(edited)</span></div>
+          <div class="line notice"><span class="ts">18:04</span> -<span style="color:var(--nick-2)">wetterbot</span>- Morgen 24°C, perfekt für die Terrasse</div>
+          <div class="line msg"><span class="ts">18:05</span> <span class="nick" style="color:var(--nick-4)">&lt;anna&gt;</span> ich bring den Kuchen mit 🍰</div>
+        </div>
+      </div>
+      <div class="typingbar">* lisa is typing …</div>
+      <div class="inputbar">
+        <input value="Sieht super aus!" readonly style="background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:16px">
+        <button class="linkbtn attach">[+file]</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ============ Szene 2: Raumliste (Drawer) ============ -->
+<div class="scene app" id="drawer">
+  <header class="statusbar">
+    <button class="linkbtn menubtn" style="display:inline;font-weight:bold">[#]</button>
+    <span class="spacer"></span>
+    <button class="linkbtn">settings</button>
+    <button class="linkbtn">logout</button>
+  </header>
+  <div class="main sidebar-open">
+    <div class="drawer-backdrop" style="display:block"></div>
+    <nav class="roomlist">
+      <div class="roomlist-tools">
+        <button class="linkbtn">sort: activity</button>
+        <button class="linkbtn">collapse all</button>
+      </div>
+      <div class="roomlist-headerrow"><button class="roomlist-header linkbtn">− channels (4)</button></div>
+      <button class="roomitem selected"><span class="roomitem-name">#werkstatt</span></button>
+      <button class="roomitem unread"><span class="roomitem-name">#verein</span><span class="badge">3</span></button>
+      <button class="roomitem highlight"><span class="roomitem-name">#orga</span><span class="badge">1</span></button>
+      <button class="roomitem muted"><span class="roomitem-name">#nachrichtenflut</span><span class="mutemark">[m]</span></button>
+      <div class="roomlist-headerrow"><button class="roomlist-header linkbtn">− whatsapp (2)</button><button class="linkbtn browsebtn">[…]</button></div>
+      <button class="roomitem"><span class="nettag whatsapp">wa</span><span class="roomitem-name">#familie</span></button>
+      <button class="roomitem unread"><span class="nettag whatsapp">wa</span><span class="roomitem-name">#nachbarn</span><span class="badge">7</span></button>
+      <div class="roomlist-headerrow"><button class="roomlist-header linkbtn">− telegram (2)</button><button class="linkbtn browsebtn">[…]</button></div>
+      <button class="roomitem"><span class="nettag telegram">tg</span><span class="roomitem-name">#smarthome</span></button>
+      <button class="roomitem"><span class="nettag telegram">tg</span><span class="roomitem-name">#selfhosted</span></button>
+      <div class="roomlist-headerrow"><button class="roomlist-header linkbtn">+ signal (3)</button></div>
+      <div class="roomlist-headerrow"><button class="roomlist-header linkbtn">− queries (2)</button></div>
+      <button class="roomitem"><span class="roomitem-name">lisa</span></button>
+      <button class="roomitem unread"><span class="nettag signal">sig</span><span class="roomitem-name">markus</span><span class="badge">1</span></button>
+    </nav>
+    <section class="chat">
+      <div class="topicbar"><span class="roomname">#werkstatt</span><span class="mode">[+e]</span></div>
+      <div class="chatbody"><div class="log">
+        <div class="line msg"><span class="ts">18:05</span> <span class="nick" style="color:var(--nick-4)">&lt;anna&gt;</span> ich bring den Kuchen mit 🍰</div>
+      </div></div>
+      <div class="typingbar"> </div>
+      <div class="inputbar"><input readonly style="background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:16px"><button class="linkbtn attach">[+file]</button></div>
+    </section>
+  </div>
+</div>
+
+<!-- ============ Szene 3: Chat (hell) ============ -->
+<div class="scene app" id="chat-light">
+  <header class="statusbar">
+    <button class="linkbtn menubtn" style="display:inline;font-weight:bold">[#]</button>
+    <span class="spacer"></span>
+    <button class="linkbtn">settings</button>
+    <button class="linkbtn">logout</button>
+  </header>
+  <div class="main">
+    <section class="chat">
+      <div class="topicbar">
+        <span class="roomname">#lesekreis</span>
+        <span class="mode">[+e]</span>
+        <span class="topic">| Kapitel 12 bis Freitag</span>
+        <span class="spacer"></span>
+        <button class="linkbtn">[i]</button>
+        <button class="linkbtn">[8]</button>
+      </div>
+      <div class="chatbody">
+        <div class="log">
+          <div class="line msg"><span class="ts">08:55</span> <span class="nick" style="color:var(--nick-1)">&lt;jan&gt;</span> guten Morgen, Kaffee steht ☕</div>
+          <div class="line msg"><span class="ts">08:58</span> <span class="nick" style="color:var(--nick-5)">&lt;mia&gt;</span> Morgen! Wer ist am Freitag alles dabei?</div>
+          <div class="line msg"><span class="ts">09:02</span> <span class="nick" style="color:var(--nick-4)">&lt;tom&gt;</span> ich schaffe es diesmal wirklich, versprochen <button class="reaction">🤞 3</button></div>
+          <div class="line action"><span class="ts">09:05</span> <span style="color:var(--nick-5)">* mia</span> notiert das für die Akten</div>
+          <div class="line system join"><span class="ts">09:12</span> --&gt; paula has joined</div>
+          <div class="line msg"><span class="ts">09:14</span> <span class="nick" style="color:var(--nick-3)">&lt;paula&gt;</span> das Ende von Kapitel 11… ich muss kurz drüber reden 😱 <button class="reaction">😱 4</button></div>
+          <div class="line msg"><span class="ts">09:15</span> <span class="nick" style="color:var(--nick-1)">&lt;jan&gt;</span> KEINE SPOILER, ich bin noch bei Kapitel 9!</div>
+          <div class="line action"><span class="ts">09:15</span> <span style="color:var(--nick-4)">* paula</span> schweigt heldenhaft</div>
+          <div class="line msg"><span class="ts">09:17</span> <span class="nick" style="color:var(--nick-5)">&lt;mia&gt;</span> Freitag 19 Uhr, gleiche Stelle? <button class="reaction mine">👍 5</button></div>
+        </div>
+      </div>
+      <div class="typingbar">* jan is typing …</div>
+      <div class="inputbar">
+        <input value="Ich bin dabei!" readonly style="background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:16px">
+        <button class="linkbtn attach">[+file]</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ============ Szene 4: Verschlüsselung / Verifikation ============ -->
+<div class="scene app" id="verify">
+  <header class="statusbar">
+    <button class="linkbtn menubtn" style="display:inline;font-weight:bold">[#]</button>
+    <span class="spacer"></span>
+    <button class="linkbtn">settings</button>
+    <button class="linkbtn">logout</button>
+  </header>
+  <div class="verifybar">
+    -!- verification: <span>compare with your other device:</span>
+    <span class="sas">
+      <span class="sasemoji">🐢</span><span class="sasemoji">🎹</span><span class="sasemoji">🍕</span>
+      <span class="sasemoji">🚲</span><span class="sasemoji">🔑</span><span class="sasemoji">🌙</span><span class="sasemoji">⚓</span>
+    </span>
+    <button class="linkbtn">[they match]</button>
+    <button class="linkbtn">[no match]</button>
+  </div>
+  <div class="main">
+    <section class="chat">
+      <div class="topicbar">
+        <span class="roomname">#geheimprojekt</span>
+        <span class="mode">[+e]</span>
+        <span class="topic">| Ende-zu-Ende verschlüsselt</span>
+      </div>
+      <div class="chatbody">
+        <div class="log">
+          <div class="line system dim"><span class="ts">20:00</span> -!- decrypting message from lisa …</div>
+          <div class="line msg"><span class="ts">20:00</span> <span class="nick" style="color:var(--nick-3)">&lt;lisa&gt;</span> Überraschungsparty am Samstag steht 🎈</div>
+          <div class="line msg"><span class="ts">20:01</span> <span class="nick" style="color:var(--nick-5)">&lt;jonas&gt;</span> Torte ist bestellt, keiner verrät was!</div>
+          <div class="line notice"><span class="ts">20:02</span> -!- key backup restored: 812/812 keys</div>
+        </div>
+      </div>
+      <div class="typingbar"> </div>
+      <div class="inputbar">
+        <input readonly style="background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:16px">
+        <button class="linkbtn attach">[+file]</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ============ Szene 5: Login ============ -->
+<div class="scene app centered" id="login">
+  <form class="loginbox">
+    <div class="logintitle">*** raute chat — connect ***</div>
+    <label><span>user</span><input value="lisa:example.org" readonly style="font-size:16px"></label>
+    <label><span>password</span><input type="password" value="supergeheim" readonly style="font-size:16px"></label>
+    <button type="button">connect</button>
+  </form>
+</div>
+
+</div>
+<script>
+  const scene = location.hash.slice(1) || "chat-dark";
+  document.getElementById(scene)?.classList.add("active");
+  if (scene === "chat-light") {
+    document.documentElement.dataset.theme = "light";
+    document.documentElement.style.colorScheme = "light";
+  }
+</script>
+</body>
+</html>
