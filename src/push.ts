@@ -11,6 +11,13 @@ import type { MatrixClient } from "matrix-js-sdk";
 
 export const PUSH_GATEWAY_URL = "https://push.raute.chat/_matrix/push/v1/notify";
 
+// Kabel-/Xcode-Builds bekommen von Apple nur SANDBOX-Tokens — die laufen
+// über die eigene app_id chat.raute.app.dev (Sygnal: platform sandbox).
+// Gesetzt wird das beim Bauen: VITE_PUSH_SANDBOX=1 npx tauri ios build …
+// TestFlight-/Store-Builds (ohne die Variable) nutzen production.
+const SANDBOX = import.meta.env.VITE_PUSH_SANDBOX === "1";
+const PUSH_APP_ID = SANDBOX ? "chat.raute.app.dev" : "chat.raute.app";
+
 const isTauri = "__TAURI_INTERNALS__" in window;
 const isIOS = isTauri && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
@@ -26,7 +33,7 @@ export function getPushStatus(): PushStatus {
   return status;
 }
 
-const PUSHKEY_STORAGE = "matrixclient.push.pushkey";
+const PUSHKEY_STORAGE = `matrixclient.push.pushkey.${PUSH_APP_ID}`;
 
 export async function initMobilePush(client: MatrixClient): Promise<void> {
   if (!isIOS) return;
@@ -44,7 +51,7 @@ export async function initMobilePush(client: MatrixClient): Promise<void> {
     if (localStorage.getItem(PUSHKEY_STORAGE) !== token) {
       await client.setPusher({
         kind: "http",
-        app_id: "chat.raute.app",
+        app_id: PUSH_APP_ID,
         pushkey: token,
         app_display_name: "Raute Chat",
         device_display_name: "Raute Chat (iPhone)",
