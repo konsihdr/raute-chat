@@ -14,8 +14,10 @@ interface Props {
 }
 
 type SortMode = "activity" | "alpha";
+type GroupMode = "network" | "space";
 
 const SORT_KEY = "matrixclient.sidebar.sort";
+const GROUP_KEY = "matrixclient.sidebar.group";
 const COLLAPSED_KEY = "matrixclient.sidebar.collapsed";
 
 function loadCollapsed(): Set<string> {
@@ -37,12 +39,22 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
   const [sort, setSort] = useState<SortMode>(() =>
     localStorage.getItem(SORT_KEY) === "alpha" ? "alpha" : "activity",
   );
+  // Default: nach Messenger/Netzwerk gruppieren; "space" = alte Space-Ansicht
+  const [group, setGroup] = useState<GroupMode>(() =>
+    localStorage.getItem(GROUP_KEY) === "space" ? "space" : "network",
+  );
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
 
   const toggleSort = () => {
     const next: SortMode = sort === "alpha" ? "activity" : "alpha";
     setSort(next);
     localStorage.setItem(SORT_KEY, next);
+  };
+
+  const toggleGroup = () => {
+    const next: GroupMode = group === "network" ? "space" : "network";
+    setGroup(next);
+    localStorage.setItem(GROUP_KEY, next);
   };
 
   const toggleSection = (key: string) => {
@@ -55,32 +67,60 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
 
   const joined = rooms.filter((r) => r.getMyMembership() === "join");
   const invites = rooms.filter((r) => r.getMyMembership() === "invite");
-  const spaces = joined
-    .filter((r) => r.isSpaceRoom())
-    .sort((a, b) => a.name.localeCompare(b.name));
 
   const directContent = client.getAccountData(EventType.Direct)?.getContent() ?? {};
   const dmIds = new Set(Object.values(directContent).flat() as string[]);
 
-  // Space → beigetretene Kind-Räume (über m.space.child-State des Space).
-  // Auch Spaces ohne beigetretene Kinder bleiben sichtbar — sonst käme
-  // man nicht an [browse] heran.
-  const byId = new Map(joined.map((r) => [r.roomId, r]));
-  const inSpace = new Set<string>();
   const sections: { key: string; label: string; rooms: Room[]; space?: Room }[] = [];
-  for (const space of spaces) {
-    const children = space.currentState
-      .getStateEvents(EventType.SpaceChild)
-      .filter((ev) => ev.getContent().via) // entfernte Kinder haben leeren Content
-      .map((ev) => byId.get(ev.getStateKey() ?? ""))
-      .filter((r): r is Room => !!r && !r.isSpaceRoom());
-    children.forEach((r) => inSpace.add(r.roomId));
-    sections.push({ key: space.roomId, label: space.name, rooms: children, space });
+
+  if (group === "network") {
+    // Nach Messenger gruppieren: matrix zuerst, dann Netzwerke a–z,
+    // Direktnachrichten wie im IRC gesammelt unter queries.
+    const buckets = new Map<string, { label: string; rooms: Room[] }>();
+    for (const room of joined) {
+      if (room.isSpaceRoom() || dmIds.has(room.roomId)) continue;
+      const net = roomNetwork(client, room);
+      const key = net ? `net::${net.key}` : "net::matrix";
+      const label = net ? net.label.toLowerCase() : "matrix";
+      const bucket = buckets.get(key) ?? { label, rooms: [] };
+      bucket.rooms.push(room);
+      buckets.set(key, bucket);
+    }
+    const ordered = [...buckets.entries()].sort(([ka, a], [kb, b]) => {
+      if (ka === "net::matrix") return -1;
+      if (kb === "net::matrix") return 1;
+      return a.label.localeCompare(b.label);
+    });
+    for (const [key, bucket] of ordered) {
+      sections.push({ key, label: bucket.label, rooms: bucket.rooms });
+    }
+  } else {
+    // Space → beigetretene Kind-Räume (über m.space.child-State des Space).
+    // Auch Spaces ohne beigetretene Kinder bleiben sichtbar — sonst käme
+    // man nicht an [browse] heran.
+    const spaces = joined
+      .filter((r) => r.isSpaceRoom())
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const byId = new Map(joined.map((r) => [r.roomId, r]));
+    const inSpace = new Set<string>();
+    for (const space of spaces) {
+      const children = space.currentState
+        .getStateEvents(EventType.SpaceChild)
+        .filter((ev) => ev.getContent().via) // entfernte Kinder haben leeren Content
+        .map((ev) => byId.get(ev.getStateKey() ?? ""))
+        .filter((r): r is Room => !!r && !r.isSpaceRoom());
+      children.forEach((r) => inSpace.add(r.roomId));
+      sections.push({ key: space.roomId, label: space.name, rooms: children, space });
+    }
+    const rest = joined.filter((r) => !r.isSpaceRoom() && !inSpace.has(r.roomId));
+    sections.unshift({ key: "::channels", label: "channels", rooms: rest.filter((r) => !dmIds.has(r.roomId)) });
+    sections.push({ key: "::queries", label: "queries", rooms: rest.filter((r) => dmIds.has(r.roomId)) });
   }
 
-  const rest = joined.filter((r) => !r.isSpaceRoom() && !inSpace.has(r.roomId));
-  sections.unshift({ key: "::channels", label: "channels", rooms: rest.filter((r) => !dmIds.has(r.roomId)) });
-  sections.push({ key: "::queries", label: "queries", rooms: rest.filter((r) => dmIds.has(r.roomId)) });
+  if (group === "network") {
+    const dms = joined.filter((r) => !r.isSpaceRoom() && dmIds.has(r.roomId));
+    sections.push({ key: "::queries", label: "queries", rooms: dms });
+  }
 
   const cmp =
     sort === "alpha"
@@ -100,6 +140,9 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
       <div className="roomlist-tools">
         <button className="linkbtn" onClick={toggleSort} title="toggle sorting">
           sort: {sort === "alpha" ? "a–z" : "activity"}
+        </button>
+        <button className="linkbtn" onClick={toggleGroup} title="group by messenger network or by space">
+          group: {group === "network" ? "network" : "spaces"}
         </button>
         <button
           className="linkbtn"

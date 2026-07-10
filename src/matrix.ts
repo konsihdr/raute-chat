@@ -189,18 +189,37 @@ export async function openDirectMessage(client: sdk.MatrixClient, userId: string
     (id) => client.getRoom(id)?.getMyMembership() === "join",
   );
   if (existing) return existing;
-  const res = await client.createRoom({
+  // Offene Einladung zu einem DM-Raum? Annehmen statt neu erstellen.
+  const invited = (direct[userId] ?? []).find(
+    (id) => client.getRoom(id)?.getMyMembership() === "invite",
+  );
+  if (invited) {
+    await client.joinRoom(invited);
+    return invited;
+  }
+  const createOpts = {
     is_direct: true,
     invite: [userId],
     preset: sdk.Preset.TrustedPrivateChat,
-    initial_state: [
-      {
-        type: sdk.EventType.RoomEncryption,
-        state_key: "",
-        content: { algorithm: "m.megolm.v1.aes-sha2" },
-      },
-    ],
-  });
+  };
+  let res;
+  try {
+    res = await client.createRoom({
+      ...createOpts,
+      initial_state: [
+        {
+          type: sdk.EventType.RoomEncryption,
+          state_key: "",
+          content: { algorithm: "m.megolm.v1.aes-sha2" },
+        },
+      ],
+    });
+  } catch (e) {
+    // Manche Gegenstellen (v.a. Bridge-Ghosts) verweigern verschlüsselte
+    // Räume — dann unverschlüsselt anlegen statt gar nicht.
+    console.warn("verschlüsselter DM-Raum fehlgeschlagen, Retry ohne E2EE", e);
+    res = await client.createRoom(createOpts);
+  }
   direct[userId] = [...(direct[userId] ?? []), res.room_id];
   await client.setAccountData(sdk.EventType.Direct, direct);
   return res.room_id;

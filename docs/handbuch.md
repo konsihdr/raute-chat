@@ -111,6 +111,7 @@ Slash-Kommandos lösen keine Tipp-Anzeige aus.
 | Kommando            | Wirkung                                                      |
 | ------------------- | ------------------------------------------------------------ |
 | `/join #raum:server`| Raum oder Space beitreten                                    |
+| `/msg @user:server [text]` | Privatchat öffnen (und optional direkt schreiben); Alias `/query` |
 | `/leave`            | aktuellen Raum verlassen                                     |
 | `/me text`          | Action-Nachricht (`* nick text`)                             |
 | `/topic text`       | Topic setzen                                                 |

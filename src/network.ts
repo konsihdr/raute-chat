@@ -47,15 +47,19 @@ function detect(client: MatrixClient, room: Room): Network | null {
     }
   }
 
-  // 2. Bridge-Bot oder Ghost-User unter den Mitgliedern
+  // 2. Bridge-Bot oder Ghost-User unter den Mitgliedern — aber nur, wenn
+  //    GENAU EIN Netzwerk vertreten ist. Räume mit mehreren Bridge-Bots
+  //    (z.B. ein "Bridge Control" mit allen Bots) sind Matrix-Räume.
+  const found = new Set<Network>();
   for (const member of room.getMembers()) {
     const local = member.userId.slice(1).split(":")[0].toLowerCase();
     for (const n of BRIDGES) {
       if (local === `${n.key}bot` || local.startsWith(`${n.key}_`) || local.startsWith(`${n.key}-`)) {
-        return n;
+        found.add(n);
       }
     }
   }
+  if (found.size === 1) return [...found][0];
 
   // 3. Raum eines fremden Matrix-Servers
   const myDomain = (client.getUserId() ?? "").split(":")[1];

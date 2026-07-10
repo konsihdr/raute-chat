@@ -426,6 +426,19 @@ export default function App() {
       case "settings":
         setShowSettings(true);
         break;
+      case "msg":
+      case "query": {
+        const [target, ...rest] = arg.split(" ");
+        if (!target || !target.startsWith("@") || !target.includes(":")) {
+          return setFlash("usage: /msg @user:server [text]");
+        }
+        const roomId = await openDirectMessage(client, target);
+        setSelectedRoomId(roomId);
+        setSidebarOpen(false);
+        const text = rest.join(" ").trim();
+        if (text) await client.sendTextMessage(roomId, text);
+        break;
+      }
       case "names":
       case "users":
         toggleMembers();
@@ -455,7 +468,7 @@ export default function App() {
         break;
       }
       case "help":
-        setFlash("commands: /join /leave /me /topic /nick /space /names /info /mute /unmute /verify /settings /shrug /help");
+        setFlash("commands: /join /leave /msg /me /topic /nick /space /names /info /mute /unmute /verify /settings /shrug /help");
         break;
       default:
         setFlash(`unknown command: /${cmd} (try /help)`);

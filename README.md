@@ -38,12 +38,13 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
   Einfügen aus der Zwischenablage oder Drag & Drop. Funktioniert mit
   Synapse' authentifizierten Media-Endpoints und mit verschlüsselten
   Anhängen (matrix-encrypt-attachment) in beide Richtungen.
-- **Sidebar für Bridge-Setups**: Spaces werden wie IRC-Netzwerke als
-  einklappbare Sektionen gruppiert (Bridge-Spaces → eine Sektion pro
-  Bridge), Räume ohne Space unter `channels`, DMs unter `queries`.
-  Sortierung umschaltbar (Aktivität ↔ a–z), collapse/expand all für alle
-  Sektionen auf einmal, Mentions rot hervorgehoben, Einklapp-Zustand und
-  Sortierung werden gespeichert.
+- **Sidebar für Bridge-Setups**: Gruppierung umschaltbar —
+  `group: network` (Default) sortiert alle Räume nach erkanntem
+  Messenger (matrix zuerst, dann whatsapp/telegram/signal/… a–z),
+  `group: spaces` zeigt die klassische Space-Ansicht (eine Sektion pro
+  Bridge-Space, Rest unter `channels`). DMs sammeln sich immer unter
+  `queries`. Sortierung umschaltbar (Aktivität ↔ a–z), collapse/expand
+  all, Mentions rot hervorgehoben — alles wird gespeichert.
 - **Netzwerk-Tags**: jeder Raum zeigt seine Herkunft als farbiges
   Kürzel vor dem Namen und in der Topicleiste — `wa` `tg` `sig` `dc`
   `sl` `ig` `fb` `irc` für Bridges (erkannt über das `m.bridge`-State-
@@ -92,7 +93,7 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
 - **Schneller Start**: Sync-Cache in IndexedDB — Räume und Timelines
   stehen sofort beim Öffnen, der Sync läuft im Hintergrund weiter
   (spürbar v.a. auf dem iPhone).
-- Slash-Kommandos: `/join` `/leave` `/me` `/topic` `/nick` `/space`
+- Slash-Kommandos: `/join` `/leave` `/msg` `/me` `/topic` `/nick` `/space`
   `/names` `/info` `/mute` `/unmute` `/verify` `/settings` `/shrug`
   `/help` (`//text` schickt einen mit `/` beginnenden Text)
 - **Mute**: `/mute` legt (wie Element) eine Override-Push-Rule mit leeren
