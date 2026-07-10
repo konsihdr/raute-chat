@@ -1,0 +1,12 @@
+# Sygnal — Matrix-Push-Gateway für Raute Chat (APNs)
+# Auf dem Server neben Synapse starten; Reverse-Proxy leitet
+# https://push.raute.chat auf Port 5000 (nur /_matrix/push/v1/notify nötig).
+services:
+  sygnal:
+    image: matrixdotorg/sygnal:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - ./sygnal.yaml:/sygnal.yaml:ro
+      - ./apns_key.p8:/apns_key.p8:ro

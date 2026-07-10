@@ -1,0 +1,41 @@
+# Sygnal-Konfiguration für Raute Chat.
+# Platzhalter ersetzen: KEY_ID (aus dem Developer-Portal, "Keys"),
+# die .p8-Datei als apns_key.p8 daneben legen. Team-ID: SBHCCJY972.
+log:
+  setup:
+    version: 1
+    formatters:
+      normal:
+        format: "%(asctime)s [%(process)d] %(levelname)-5s %(name)s %(message)s"
+    handlers:
+      stderr:
+        class: "logging.StreamHandler"
+        formatter: "normal"
+    root:
+      level: "INFO"
+      handlers: ["stderr"]
+
+http:
+  bind_addresses: ["0.0.0.0"]
+  port: 5000
+
+apps:
+  # TestFlight-/App-Store-Builds (APNs production)
+  chat.raute.app:
+    type: apns
+    keyfile: /apns_key.p8
+    key_id: "KEY_ID"
+    team_id: "SBHCCJY972"
+    topic: "chat.raute.app"
+    platform: production
+
+  # Direkt per devicectl/Xcode installierte Dev-Builds (APNs sandbox).
+  # Dafür müsste die App mit app_id "chat.raute.app.dev" registrieren —
+  # fürs Erste testen wir über TestFlight, dieser Block schadet aber nicht.
+  chat.raute.app.dev:
+    type: apns
+    keyfile: /apns_key.p8
+    key_id: "KEY_ID"
+    team_id: "SBHCCJY972"
+    topic: "chat.raute.app"
+    platform: sandbox
