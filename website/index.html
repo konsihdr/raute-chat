@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="dark light">
-<meta name="description" content="Raute Chat — der Matrix-Client im IRC-Look. WhatsApp, Telegram, Signal & Co. in einem Fenster, Ende-zu-Ende verschlüsselt, für Web, macOS und iPhone.">
-<title>Raute Chat — alle deine Chats, ein Fenster</title>
+<meta name="description" content="Raute Chat — der Matrix-Client im IRC-Look. Zeilen statt Bubbles, Slash-Kommandos, Ende-zu-Ende-Verschlüsselung. Für jeden Matrix-Server, im Web, auf macOS und iPhone.">
+<title>Raute Chat — der Matrix-Client im IRC-Look</title>
 <style>
 :root {
   --bg: #0b0b0f;
@@ -235,12 +235,13 @@ footer {
 <header class="hero">
   <div class="wrap herogrid">
     <div>
-      <div class="kicker">// matrix-client im irc-look</div>
-      <h1>Alle deine Chats.<br>Ein <span class="grn">#</span>Fenster.</h1>
+      <div class="kicker">// ein matrix-client mit seele</div>
+      <h1>Chat wie 1998.<br>Verschlüsselt wie <span class="grn">#</span>2026.</h1>
       <p class="sub">
-        Raute Chat bündelt WhatsApp, Telegram, Signal, Discord &amp; Co. über
-        Matrix-Bridges in einer aufgeräumten, tastaturfreundlichen Oberfläche —
-        Ende-zu-Ende verschlüsselt, ohne Schnickschnack, dafür mit Seele.
+        Raute Chat bringt den Look klassischer IRC-Clients zurück ins
+        Matrix-Universum: Zeilen statt Bubbles, Tastatur statt Mauswüste,
+        Monospace statt Marketing — mit allem, was moderner Chat können muss,
+        Ende-zu-Ende verschlüsselt.
       </p>
       <div class="cta">
         <a class="btn btn-primary" href="https://app.raute.chat">Im Browser starten →</a>
@@ -254,48 +255,49 @@ footer {
         <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
         <span class="term-title">Raute Chat</span>
       </div>
-      <div class="term-status">#familie <span style="color:#98c379">[+e]</span> | Sonntag Grillen?</div>
+      <div class="term-status">#werkstatt <span style="color:#98c379">[+e]</span> | Projekte, Kaffee &amp; Code</div>
       <div class="term-body">
-        <div class="tl"><span class="ts">18:02</span> <span class="joinl">--&gt; Oma has joined</span></div>
-        <div class="tl"><span class="ts">18:03</span> <span class="nick c3">&lt;Papa&gt;</span> <span class="tag wa">wa</span>Sonntag 12 Uhr bei uns?</div>
-        <div class="tl"><span class="ts">18:03</span> <span class="nick c1">&lt;Lisa&gt;</span> <span class="tag sig">sig</span>bin dabei 🎉 <span class="pill">👍 3</span><span class="pill mine">❤️ 1</span></div>
-        <div class="tl"><span class="ts">18:04</span> <span class="sysline">↳ Papa: Sonntag 12 Uhr bei uns?</span></div>
-        <div class="tl"><span class="ts">18:04</span> <span class="nick c5">&lt;Jonas&gt;</span> <span class="tag tg">tg</span>ich bring den Nachtisch mit</div>
-        <div class="tl"><span class="ts">18:05</span> <span class="sysline">* Oma is typing …</span></div>
+        <div class="tl"><span class="ts">18:02</span> <span class="joinl">--&gt; jonas has joined</span></div>
+        <div class="tl"><span class="ts">18:03</span> <span class="nick c3">&lt;lisa&gt;</span> der 3D-Druck ist durch — erster Versuch! <span class="pill">🎉 3</span><span class="pill mine">👍 1</span></div>
+        <div class="tl"><span class="ts">18:03</span> <span class="sysline">*** lisa has set the topic to: Projekte, Kaffee &amp; Code</span></div>
+        <div class="tl"><span class="ts">18:04</span> <span class="sysline">↳ lisa: der 3D-Druck ist durch — erster Versuch!</span></div>
+        <div class="tl"><span class="ts">18:04</span> <span class="nick c5">&lt;jonas&gt;</span> zeig her! [image: druck.jpg]</div>
+        <div class="tl"><span class="ts">18:05</span> <span class="tl" style="font-style:italic"><span class="c1">* markus</span> holt schonmal den Kaffee</span></div>
+        <div class="tl"><span class="ts">18:05</span> <span class="sysline">* lisa is typing …</span></div>
       </div>
-      <div class="term-input"><span class="prompt">[#familie] &lt;du&gt;</span> bis Sonntag! <span class="caret"></span></div>
+      <div class="term-input"><span class="prompt">[#werkstatt] &lt;du&gt;</span> /names <span class="caret"></span></div>
     </div>
   </div>
 </header>
 
 <section id="features">
   <div class="wrap">
-    <h2>Ein Client. Alle Netzwerke.</h2>
+    <h2>Der IRC-Look ist kein Retro-Gag.<br>Er ist der Punkt.</h2>
     <p class="lead">
-      Gebaut für Setups mit Matrix-Bridges: Jeder Raum zeigt, woher er kommt —
-      und alles bedient sich gleich, egal ob die Nachricht aus WhatsApp,
-      Telegram oder einem Matrix-Raum stammt.
+      Zeilen lesen sich schneller als Bubbles, Kommandos sind schneller als
+      Menüs, und Monospace lügt nicht. Raute Chat ist ein vollwertiger
+      Matrix-Client — er sieht nur besser aus als die anderen. 😉
     </p>
     <div class="grid">
       <div class="card">
-        <span class="ico">🌉</span>
-        <h3>Bridges vereint</h3>
-        <p>Farbige Herkunfts-Tags (<code>wa</code> <code>tg</code> <code>sig</code> <code>dc</code> …) an jedem Raum, Spaces gruppiert wie IRC-Netzwerke.</p>
+        <span class="ico">⌨️</span>
+        <h3>IRC-DNA</h3>
+        <p>Nachrichten als Zeilen (<code>&lt;nick&gt; text</code>, <code>* nick action</code>), Slash-Kommandos wie <code>/join</code>, <code>/mute</code> und <code>/names</code>, Nickliste mit <code>@</code>Ops — Nostalgie, die produktiv macht.</p>
       </div>
       <div class="card">
         <span class="ico">🔐</span>
         <h3>Ende-zu-Ende verschlüsselt</h3>
-        <p>Rust-Crypto, Emoji-Verifikation und automatischer Key-Backup-Restore — verschlüsselte Räume tragen <code>[+e]</code>.</p>
-      </div>
-      <div class="card">
-        <span class="ico">⌨️</span>
-        <h3>IRC-DNA</h3>
-        <p>Zeilen statt Bubbles, Slash-Kommandos (<code>/join</code>, <code>/mute</code>, <code>/names</code>), Nickliste mit @Ops — Nostalgie, die produktiv macht.</p>
+        <p>Rust-Crypto, Emoji-Verifikation und automatischer Key-Backup-Restore — verschlüsselte Räume tragen schlicht ein <code>[+e]</code>.</p>
       </div>
       <div class="card">
         <span class="ico">💬</span>
         <h3>Alles Moderne an Bord</h3>
-        <p>Reaktionen, Antworten, Tipp-Anzeigen, Bild-Lightbox, Captions, editierte Nachrichten — kompatibel mit Element &amp; Co.</p>
+        <p>Reaktionen, Antworten, Tipp-Anzeigen, Bild-Lightbox, Captions, editierte Nachrichten, Spaces — voll kompatibel mit Element &amp; Co.</p>
+      </div>
+      <div class="card">
+        <span class="ico">🎨</span>
+        <h3>Zwei Seelen, ein Theme-Schalter</h3>
+        <p>irssi-Dunkelblau oder Papier-Hell, auf Wunsch dem System folgend — sogar die Nickfarben wechseln passend mit.</p>
       </div>
       <div class="card">
         <span class="ico">📱</span>
@@ -303,9 +305,9 @@ footer {
         <p>Eine Codebasis, drei Zuhause: im Browser unter <code>app.raute.chat</code>, als schlanke macOS-App (~15 MB) und auf dem iPhone.</p>
       </div>
       <div class="card">
-        <span class="ico">⚡</span>
-        <h3>Sofort startklar</h3>
-        <p>Sync-Cache: Räume und Verläufe stehen beim Öffnen sofort da, synchronisiert wird im Hintergrund. Hell und dunkel inklusive.</p>
+        <span class="ico">🌉</span>
+        <h3>Bridge-freundlich</h3>
+        <p>Betreibt dein Server Bridges, zeigt der Client die Herkunft jedes Raums als farbiges Tag (<code>wa</code> <code>tg</code> <code>sig</code> …) und gruppiert sie wie IRC-Netzwerke.</p>
       </div>
     </div>
   </div>
@@ -314,10 +316,11 @@ footer {
 <section class="alt">
   <div class="wrap split">
     <div>
-      <h2>Dein Server. Deine Daten.</h2>
+      <h2>Für jeden Matrix-Server.</h2>
       <p class="lead" style="margin-bottom:0">
-        Raute Chat ist ein Matrix-Client — er verbindet sich mit deinem eigenen
-        Homeserver (oder jedem anderen). Anmelden ist bewusst simpel:
+        Raute Chat ist ein reiner Matrix-Client: Er verbindet sich mit
+        <em>deinem</em> Homeserver — selbst gehostet, vom Verein, von der
+        Firma oder matrix.org. Anmelden ist bewusst simpel:
       </p>
       <ul class="checks">
         <li><strong>Kein Server-Feld:</strong> <code style="font-family:var(--mono)">du:dein-server.de</code> genügt, den Rest findet der Client selbst.</li>
@@ -340,7 +343,7 @@ password  <span class="gr">••••••••••</span>
 <section class="ctaband">
   <div class="wrap">
     <span class="hash-big">#</span>
-    <h2>Bereit für ein Fenster statt fünf Apps?</h2>
+    <h2>Bereit für Zeilen statt Bubbles?</h2>
     <div class="cta" style="justify-content:center">
       <a class="btn btn-primary" href="https://app.raute.chat">app.raute.chat öffnen →</a>
       <a class="btn btn-ghost" href="/docs/">Zum Handbuch</a>
