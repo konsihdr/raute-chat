@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mobile-push",
+  "description": "APNs-/FCM-Push nur auf Mobilgeräten",
+  "windows": ["main"],
+  "platforms": ["iOS", "android"],
+  "permissions": ["mobile-push:default"]
+}

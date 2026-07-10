@@ -4,6 +4,7 @@ import type { VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js"
 import { FONT_SIZES, type Settings } from "../settings";
 import { errorMessage } from "../matrix";
 import { getNotifyPermission, notificationsSupported, requestNotifyPermission } from "../notify";
+import { getPushStatus } from "../push";
 import { resolveMedia } from "../media";
 
 type Tab = "account" | "appearance" | "notifications" | "sessions";
@@ -244,7 +245,26 @@ function NotificationsTab({ settings, onChange }: { settings: Settings; onChange
         Benachrichtigt nach deinen Matrix-Push-Regeln (Mentions, DMs, …), wenn das Fenster nicht
         fokussiert oder der Raum nicht aktiv ist.
       </p>
+      <PushStatusRow />
     </div>
+  );
+}
+
+/** iOS: Status der APNs-Push-Registrierung (auf anderen Plattformen unsichtbar) */
+function PushStatusRow() {
+  const s = getPushStatus();
+  if (s.state === "unsupported") return null;
+  const text =
+    s.state === "registered"
+      ? `✔ registriert (…${s.token.slice(-8)})`
+      : s.state === "denied"
+        ? "✘ Berechtigung verweigert — in den iOS-Einstellungen erlauben"
+        : `✘ ${s.message}`;
+  return (
+    <label className="setting-row">
+      <span className="setting-label">push (APNs)</span>
+      <span className="dim">{text}</span>
+    </label>
   );
 }
 

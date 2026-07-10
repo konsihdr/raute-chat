@@ -16,6 +16,7 @@ import {
   type Session,
 } from "./matrix";
 import { isTauriApp, notifyAllowed, showNotification } from "./notify";
+import { initMobilePush } from "./push";
 import { roomNetwork } from "./network";
 import { roomLabel } from "./format";
 import { sendFile } from "./media";
@@ -174,6 +175,8 @@ export default function App() {
         } catch (e) {
           setFlash(`sync start failed: ${errorMessage(e)}`);
         }
+        // iOS: APNs-Token holen und als Pusher registrieren (no-op sonst)
+        void initMobilePush(c);
         // Nicht auf PREPARED warten: mit Sync-Cache stehen die Räume sofort,
         // ohne Cache füllt sich die Liste sichtbar im Hintergrund — besser
         // als ein minutenlanger "connecting"-Screen auf dem iPhone.
