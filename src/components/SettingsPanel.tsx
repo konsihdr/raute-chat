@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { IMyDevice, MatrixClient } from "matrix-js-sdk";
 import type { VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js";
 import { FONT_SIZES, type Settings } from "../settings";
-import { errorMessage } from "../matrix";
+import { errorMessage, getSyncCacheStatus } from "../matrix";
 import { getNotifyPermission, notificationsSupported, requestNotifyPermission } from "../notify";
 import { getPushStatus } from "../push";
 import { resolveMedia } from "../media";
@@ -246,6 +246,7 @@ function NotificationsTab({ settings, onChange }: { settings: Settings; onChange
         fokussiert oder der Raum nicht aktiv ist.
       </p>
       <PushStatusRow />
+      <SyncCacheRow />
     </div>
   );
 }
@@ -263,6 +264,23 @@ function PushStatusRow() {
   return (
     <label className="setting-row">
       <span className="setting-label">push (APNs)</span>
+      <span className="dim">{text}</span>
+    </label>
+  );
+}
+
+/** Diagnose: greift der IndexedDB-Sync-Cache oder lief der Start ohne? */
+function SyncCacheRow() {
+  const s = getSyncCacheStatus();
+  const text =
+    s.state === "ok"
+      ? `✔ aktiv (Start in ${s.ms} ms)`
+      : s.state === "fallback"
+        ? `✘ Fallback auf Memory-Store: ${s.reason}`
+        : "unbekannt";
+  return (
+    <label className="setting-row">
+      <span className="setting-label">sync cache</span>
       <span className="dim">{text}</span>
     </label>
   );

@@ -92,6 +92,17 @@ export async function loginWithPassword(
   };
 }
 
+export type SyncCacheStatus =
+  | { state: "ok"; ms: number }
+  | { state: "fallback"; reason: string }
+  | { state: "unknown" };
+
+let syncCacheStatus: SyncCacheStatus = { state: "unknown" };
+
+export function getSyncCacheStatus(): SyncCacheStatus {
+  return syncCacheStatus;
+}
+
 export async function createMatrixClient(session: Session): Promise<sdk.MatrixClient> {
   // Sync-Cache in IndexedDB: Räume und Timelines überleben den Neustart —
   // die UI steht sofort, der eigentliche Sync läuft im Hintergrund weiter.
@@ -99,6 +110,7 @@ export async function createMatrixClient(session: Session): Promise<sdk.MatrixCl
   // (z.B. korrupte DB nach einem App-Update), darf das den Start nicht
   // blockieren → Timeout + Fallback auf den Memory-Store, kaputte DB weg.
   let store: sdk.IndexedDBStore | undefined;
+  const t0 = Date.now();
   try {
     const idb = new sdk.IndexedDBStore({
       indexedDB: window.indexedDB,
@@ -107,10 +119,13 @@ export async function createMatrixClient(session: Session): Promise<sdk.MatrixCl
     });
     await Promise.race([
       idb.startup(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("sync cache timeout")), 8000)),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout nach 12s")), 12000)),
     ]);
     store = idb;
+    syncCacheStatus = { state: "ok", ms: Date.now() - t0 };
   } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    syncCacheStatus = { state: "fallback", reason };
     console.warn("sync cache unavailable — falling back to memory store", e);
     try {
       window.indexedDB.deleteDatabase("matrixclient-sync");

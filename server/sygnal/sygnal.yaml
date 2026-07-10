@@ -23,7 +23,7 @@ apps:
   # TestFlight-/App-Store-Builds (APNs production)
   chat.raute.app:
     type: apns
-    keyfile: /apns_key.p8
+    keyfile: /data/apns_key.p8
     key_id: "KEY_ID"
     team_id: "SBHCCJY972"
     topic: "chat.raute.app"
@@ -34,7 +34,7 @@ apps:
   # fürs Erste testen wir über TestFlight, dieser Block schadet aber nicht.
   chat.raute.app.dev:
     type: apns
-    keyfile: /apns_key.p8
+    keyfile: /data/apns_key.p8
     key_id: "KEY_ID"
     team_id: "SBHCCJY972"
     topic: "chat.raute.app"
