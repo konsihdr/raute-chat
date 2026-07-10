@@ -110,9 +110,25 @@ export default function App() {
     async (session: Session) => {
       setPhase("connecting");
       const c = await createMatrixClient(session);
+      // Das SDK persistiert den Sync-Stand nur alle 5 Minuten — auf dem
+      // iPhone wird die App aber oft vorher suspendiert/gekillt, und ohne
+      // gespeicherten Sync-Token startet jede Sitzung mit einem vollen
+      // Initial-Sync. Deshalb: sofort nach dem ersten Sync speichern,
+      // alle 30 s, und immer beim Gang in den Hintergrund.
+      const persist = () => {
+        c.store.save(true).catch(() => {});
+      };
+      setInterval(persist, 30_000);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) persist();
+      });
+      window.addEventListener("pagehide", persist);
       c.on(ClientEvent.Sync, (state) => {
         setSyncState(String(state).toLowerCase());
-        if (String(state) === "PREPARED") setPhase("ready");
+        if (String(state) === "PREPARED") {
+          setPhase("ready");
+          persist();
+        }
         bump();
       });
       c.on(RoomEvent.Timeline, (ev, room, toStartOfTimeline, _removed, data) => {
