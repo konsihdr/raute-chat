@@ -292,6 +292,39 @@ export default function App() {
     return () => window.removeEventListener("focus", onFocus);
   }, []);
 
+  // Seitenleisten per Drag anpassen; Breiten leben als CSS-Variablen
+  // (kein Re-Render beim Ziehen) und werden in localStorage gemerkt.
+  useEffect(() => {
+    const rl = localStorage.getItem("matrixclient.sidebar.width");
+    const ml = localStorage.getItem("matrixclient.members.width");
+    if (rl) document.documentElement.style.setProperty("--roomlist-w", `${rl}px`);
+    if (ml) document.documentElement.style.setProperty("--memberlist-w", `${ml}px`);
+  }, []);
+
+  const startResize = (e: React.MouseEvent, which: "roomlist" | "members") => {
+    e.preventDefault();
+    const move = (ev: MouseEvent) => {
+      if (which === "roomlist") {
+        const w = Math.min(420, Math.max(140, ev.clientX));
+        document.documentElement.style.setProperty("--roomlist-w", `${w}px`);
+      } else {
+        const w = Math.min(420, Math.max(120, window.innerWidth - ev.clientX));
+        document.documentElement.style.setProperty("--memberlist-w", `${w}px`);
+      }
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+      const style = document.documentElement.style;
+      const rl = style.getPropertyValue("--roomlist-w").replace("px", "");
+      const ml = style.getPropertyValue("--memberlist-w").replace("px", "");
+      if (rl) localStorage.setItem("matrixclient.sidebar.width", rl);
+      if (ml) localStorage.setItem("matrixclient.members.width", ml);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+  };
+
   // Eigene Tipp-Anzeige: gedrosselt senden (max. alle 3s), Stop sofort
   const typingSentRef = useRef(0);
   const handleTyping = (typing: boolean) => {
@@ -595,6 +628,7 @@ export default function App() {
             }
           }}
         />
+        <div className="resizer" title="Breite ziehen" onMouseDown={(e) => startResize(e, "roomlist")} />
         <section
           className="chat"
           onDragOver={(e) => e.preventDefault()}
@@ -647,7 +681,10 @@ export default function App() {
               </div>
             )}
             {showMembers && selectedRoom && (
-              <MemberList room={selectedRoom} onUserClick={setUserInfo} />
+              <>
+                <div className="resizer" title="Breite ziehen" onMouseDown={(e) => startResize(e, "members")} />
+                <MemberList room={selectedRoom} onUserClick={setUserInfo} />
+              </>
             )}
           </div>
           {replyTo && (

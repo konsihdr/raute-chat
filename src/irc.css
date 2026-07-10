@@ -187,7 +187,7 @@ body {
 /* --- Raumliste (links) --- */
 
 .roomlist {
-  width: 220px;
+  width: var(--roomlist-w, 220px);
   flex-shrink: 0;
   overflow-y: auto;
   background: var(--bg-alt);
@@ -954,7 +954,7 @@ button.roomlist-header:hover {
 }
 
 .memberlist {
-  width: 180px;
+  width: var(--memberlist-w, 180px);
   flex-shrink: 0;
   overflow-y: auto;
   border-left: 1px solid var(--border);
@@ -1076,4 +1076,27 @@ button.memberitem {
 
 button.memberitem:hover {
   background: var(--sel-bg);
+}
+
+/* --- Verstellbare Seitenleisten --- */
+
+.resizer {
+  width: 5px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+
+.resizer:hover,
+.resizer:active {
+  background: var(--accent);
+  opacity: 0.5;
+}
+
+@media (max-width: 700px) {
+  /* Mobil sind die Leisten Drawer mit fester Breite */
+  .resizer {
+    display: none;
+  }
 }
