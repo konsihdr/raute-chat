@@ -107,6 +107,19 @@ xcrun devicectl device process launch --device <ID> chat.raute.app
   offener Tastatur aus dem Bild ziehen. Bei einem `tauri ios init`
   von Grund auf ginge diese Änderung verloren (Datei ist committet).
 
+## Web-Hosting (raute.chat)
+
+Zwei statische Hosts, kein Server-Code:
+
+| Domain             | Inhalt                                                    |
+| ------------------ | --------------------------------------------------------- |
+| `raute.chat`       | der Ordner `website/` (Landing Page + `/docs/`-Handbuch)  |
+| `app.raute.chat`   | der Build-Output `dist/` (`npm run build`)                |
+
+Für `app.raute.chat` ohne `config.json` deployen — Besucher bekommen die
+leere Login-Maske und melden sich mit `user:server` an. Der Homeserver
+braucht offene CORS-Header (Synapse-Standard).
+
 ## Updates einspielen
 
 Der Client hat keinen Auto-Updater. Nach Änderungen:
