@@ -9,6 +9,13 @@ Einmalig auf dem Server (neben Synapse):
 2. Diesen Ordner auf den Server kopieren, die .p8 als `apns_key.p8`
    daneben legen, in `sygnal.yaml` die `KEY_ID` eintragen.
 3. `docker compose up -d`
+
+   **Achtung, Docker-Falle:** `sygnal.yaml` und `apns_key.p8` müssen
+   **vor** dem ersten `up` als Dateien neben der docker-compose.yml
+   liegen. Fehlt eine, legt Docker ein gleichnamiges **Verzeichnis**
+   an → `IsADirectoryError`. Dann: `docker compose down`,
+   `rm -rf sygnal.yaml apns_key.p8` (die fälschlich angelegten
+   Verzeichnisse), echte Dateien hinlegen, erneut `up -d`.
 4. Reverse-Proxy: `push.raute.chat` → `127.0.0.1:5000` (nur HTTPS;
    gebraucht wird ausschließlich `POST /_matrix/push/v1/notify`).
    DNS-Eintrag für push.raute.chat nicht vergessen.
