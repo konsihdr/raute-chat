@@ -109,20 +109,28 @@ export async function createMatrixClient(session: Session): Promise<sdk.MatrixCl
   // Der Cache ist aber nur ein Bonus: hängt oder scheitert das Öffnen
   // (z.B. korrupte DB nach einem App-Update), darf das den Start nicht
   // blockieren → Timeout + Fallback auf den Memory-Store, kaputte DB weg.
-  let store: sdk.IndexedDBStore | undefined;
+  // Wichtig: das SDK verlangt createClient({store}) ZUERST, startup()
+  // danach — andersherum wirft startup() sofort ("must be called after
+  // assigning it to the client"). Kein Timeout: bei großen Accounts darf
+  // das Cache-Laden ruhig ein paar Sekunden dauern, das ist immer noch
+  // um Größenordnungen schneller als der volle Initial-Sync.
+  const baseOpts = {
+    baseUrl: session.homeserverUrl,
+    userId: session.userId,
+    accessToken: session.accessToken,
+    deviceId: session.deviceId,
+  };
+  const store = new sdk.IndexedDBStore({
+    indexedDB: window.indexedDB,
+    localStorage: window.localStorage,
+    dbName: "matrixclient-sync",
+  });
+  const client = sdk.createClient({ ...baseOpts, store });
   const t0 = Date.now();
   try {
-    const idb = new sdk.IndexedDBStore({
-      indexedDB: window.indexedDB,
-      localStorage: window.localStorage,
-      dbName: "matrixclient-sync",
-    });
-    await Promise.race([
-      idb.startup(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout nach 12s")), 12000)),
-    ]);
-    store = idb;
+    await store.startup();
     syncCacheStatus = { state: "ok", ms: Date.now() - t0 };
+    return client;
   } catch (e) {
     const reason = e instanceof Error ? e.message : String(e);
     syncCacheStatus = { state: "fallback", reason };
@@ -132,14 +140,9 @@ export async function createMatrixClient(session: Session): Promise<sdk.MatrixCl
     } catch {
       // dann eben beim nächsten Start
     }
+    // frischer Client ohne den kaputten Store (Default: MemoryStore)
+    return sdk.createClient(baseOpts);
   }
-  return sdk.createClient({
-    baseUrl: session.homeserverUrl,
-    userId: session.userId,
-    accessToken: session.accessToken,
-    deviceId: session.deviceId,
-    ...(store ? { store } : {}),
-  });
 }
 
 /**
