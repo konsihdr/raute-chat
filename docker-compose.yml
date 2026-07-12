@@ -1,0 +1,31 @@
+# Raute Chat auf dem eigenen Server — zwei statische Container:
+#   web  → Landing Page + /docs/   (Ordner website/, live per Bind-Mount:
+#                                   git pull genügt, kein Rebuild)
+#   app  → die Web-App             (wird im Dockerfile aus src/ gebaut)
+#
+# Start:            ./deploy.sh            (setzt BIND_IP auf die NetBird-IP)
+# oder von Hand:    docker compose up -d --build
+#
+# BIND_IP steuert die Erreichbarkeit (aus .env, schreibt deploy.sh):
+#   NetBird-IP  → nur Peers im NetBird-Netz (Standard-Deployment)
+#   127.0.0.1   → nur lokal / hinter eigenem Reverse-Proxy (Fallback)
+#   0.0.0.0     → alle Interfaces (dann Firewall/Proxy selbst absichern)
+#
+# Vorkonfigurierte App (config.json mit Zugangsdaten) NICHT hier einbauen —
+# siehe scripts/install.sh für die persönliche Ein-Nutzer-Verteilung.
+name: raute-chat
+
+services:
+  web:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${WEB_PORT:-8480}:80"
+    volumes:
+      - ./website:/usr/share/nginx/html:ro
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${APP_PORT:-8481}:80"

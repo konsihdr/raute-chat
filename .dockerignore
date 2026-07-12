@@ -1,0 +1,17 @@
+# Build-Kontext klein halten — das Docker-Image braucht nur
+# package*.json, tsconfig, vite.config, index.html, public/ und src/.
+.git
+node_modules
+dist
+src-tauri
+server
+store
+website
+docs
+scripts
+*.md
+.env
+.DS_Store
+
+# Zugangsdaten dürfen NIE ins Image (Ausliefern regelt scripts/install.sh)
+public/config.json

@@ -182,6 +182,19 @@ npm run build     # tsc + Produktions-Build nach dist/
 npm run preview   # gebauten Client lokal testen
 ```
 
+## Deployment (eigener Server, NetBird)
+
+Website + Docs und die Web-App laufen als zwei Docker-Container und
+werden über das NetBird-Netz freigegeben — auf dem Server genügt:
+
+```sh
+git clone https://git.hoerder.cloud/HDR/raute-chat.git && cd raute-chat
+./deploy.sh
+```
+
+Details (Bind-Adressen, Ports, Update-Ablauf, PWA-Hinweis):
+[`docs/betrieb.md`](docs/betrieb.md).
+
 ## macOS-App (Tauri)
 
 Der Client läuft auch als native Mac-App: [Tauri](https://tauri.app) packt
@@ -266,15 +279,15 @@ Zugangsdaten hinein:
 
 ```sh
 # im geklonten Repo (fragt das Passwort interaktiv ab):
-./scripts/install.sh -s https://matrix.example.org -u @alice:example.org -o ~/matrixclient
+./scripts/install.sh -s https://matrix.example.org -u @alice:example.org -o ~/raute-chat-app
 
 # remote per curl, ein Befehl pro Nutzer:
-curl -fsSL https://raw.githubusercontent.com/<user>/MatrixClient/main/scripts/install.sh \
-  | bash -s -- -r https://github.com/<user>/MatrixClient.git \
+curl -fsSL https://git.hoerder.cloud/HDR/raute-chat/raw/branch/main/scripts/install.sh \
+  | bash -s -- -r https://git.hoerder.cloud/HDR/raute-chat.git \
       -s https://matrix.example.org -u @alice:example.org -p 'geheim'
 
 # danach z. B.:
-python3 -m http.server -d ~/matrixclient 8080
+python3 -m http.server -d ~/raute-chat-app 8080
 ```
 
 `./scripts/install.sh --help` zeigt alle Optionen (`--room`, `--no-autologin`, …).

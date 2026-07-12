@@ -6,6 +6,9 @@ dist/
 # sie werden vom Installer / manuell erzeugt (siehe public/config.sample.json)
 public/config.json
 
+# Server-Zustand des Deployments (schreibt deploy.sh: BIND_IP etc.)
+.env
+
 # System
 .DS_Store
 *.log

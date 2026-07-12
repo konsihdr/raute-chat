@@ -41,9 +41,9 @@ hosten (`chmod 600` setzt der Installer automatisch).
 `scripts/install.sh` baut den Client und backt die Zugangsdaten hinein:
 
 ```sh
-./scripts/install.sh -s https://matrix.example.org -u @alice:example.org -o ~/matrixclient
+./scripts/install.sh -s https://matrix.example.org -u @alice:example.org -o ~/raute-chat-app
 # oder remote per curl — siehe ./scripts/install.sh --help
-python3 -m http.server -d ~/matrixclient 8080
+python3 -m http.server -d ~/raute-chat-app 8080
 ```
 
 ## macOS-App (Tauri)
@@ -107,31 +107,67 @@ xcrun devicectl device process launch --device <ID> chat.raute.app
   offener Tastatur aus dem Bild ziehen. Bei einem `tauri ios init`
   von Grund auf ginge diese Änderung verloren (Datei ist committet).
 
-## Web-Hosting (raute.chat)
+## Server-Deployment (Docker + NetBird)
 
-Zwei statische Hosts, kein Server-Code:
+Website, Docs und Web-App laufen als zwei Docker-Container
+(`docker-compose.yml` im Repo-Root):
 
-| Domain             | Inhalt                                                    |
-| ------------------ | --------------------------------------------------------- |
-| `raute.chat`       | der Ordner `website/` (Landing Page + `/docs/`-Handbuch)  |
-| `app.raute.chat`   | der Build-Output `dist/` (`npm run build`)                |
+| Container | Port (Standard) | Inhalt                                                  |
+| --------- | --------------- | ------------------------------------------------------- |
+| `web`     | `8480`          | `website/` — Landing Page + `/docs/`-Handbuch (Bind-Mount, `git pull` genügt) |
+| `app`     | `8481`          | die Web-App — wird im `Dockerfile` aus `src/` gebaut (Node nur im Build-Container) |
 
-Für `app.raute.chat` ohne `config.json` deployen — Besucher bekommen die
-leere Login-Maske und melden sich mit `user:server` an. Der Homeserver
-braucht offene CORS-Header (Synapse-Standard).
+Auf dem Server (braucht nur git, Docker und den NetBird-Client):
+
+```sh
+git clone https://git.hoerder.cloud/HDR/raute-chat.git && cd raute-chat
+./deploy.sh
+```
+
+`deploy.sh` zieht das Repo, baut die Container und bindet beide Ports an
+die **NetBird-IP** des Servers — damit sind Website und App genau für die
+Peers im NetBird-Netz erreichbar (`http://<netbird-ip>:8480` bzw. `:8481`).
+Eine eigene NetBird-*Route* ist dafür nicht nötig: Routen dienen dem
+Erreichen ganzer fremder Subnetze, die Peer-IP selbst ist im Mesh direkt
+routbar. **Wer** zugreifen darf, steuern die Access-Policies im
+NetBird-Dashboard (Gruppe des Servers ↔ Gruppe der Client-Geräte); über
+NetBird-DNS ist der Server auch als `http://<peer-name>.netbird.selfhosted`
+erreichbar.
+
+- **Update einspielen:** einfach wieder `./deploy.sh` (macht `git pull`,
+  Rebuild, Neustart, Health-Check).
+- **Bind-Adresse erzwingen:** `./deploy.sh -b 127.0.0.1` (nur lokal, z.B.
+  hinter einem Reverse-Proxy für die öffentlichen Domains) oder `-b 0.0.0.0`
+  (alle Interfaces — dann selbst per Firewall absichern). Der Wert landet
+  in `.env` (gitignored), Ports dort über `WEB_PORT`/`APP_PORT` änderbar.
+- **Nach einem Server-Reboot** starten die Container automatisch
+  (`restart: unless-stopped`); kommt NetBird später hoch als Docker,
+  schlagen die ersten Bind-Versuche fehl und Docker wiederholt sie,
+  bis die NetBird-IP da ist.
+
+Die App wird **ohne `config.json`** ausgeliefert — Besucher bekommen die
+leere Login-Maske und melden sich mit `user:server` an (der Homeserver
+braucht offene CORS-Header, Synapse-Standard). Fehlt die Datei, liefert
+nginx bewusst 404 statt des SPA-Fallbacks. Vorkonfigurierte Verteilung
+(mit Zugangsdaten) bleibt Sache von `scripts/install.sh`.
 
 Die Web-App ist eine **PWA**: über HTTPS ausgeliefert ist sie am Handy
 ("Zum Home-Bildschirm") und im Desktop-Browser installierbar — eigenes
 Icon, Standalone-Fenster. Der Service Worker (`public/sw.js`) cached
 bewusst konservativ: `index.html`/`config.json` network-first (Updates
 kommen sofort an), nur die content-gehashten `/assets/` cache-first.
-In den Tauri-Apps wird er gar nicht erst registriert.
+In den Tauri-Apps wird er gar nicht erst registriert. Fürs Installieren
+der PWA aus dem NetBird-Netz heraus gilt: HTTP ohne TLS reicht Browsern
+dafür nicht — entweder später hinter einen TLS-Reverse-Proxy hängen oder
+die App im Browser nutzen.
 
 ## Updates einspielen
 
 Der Client hat keinen Auto-Updater. Nach Änderungen:
 
-- **Web**: `npm run build`, `dist/` neu ausliefern (config.json bleibt).
+- **Server (Web + Website/Docs)**: auf dem Server `./deploy.sh` —
+  zieht git, baut die Container neu und prüft die Erreichbarkeit.
+- **Web manuell**: `npm run build`, `dist/` neu ausliefern (config.json bleibt).
 - **Mac**: `npx tauri build`, App ersetzen/neu starten (Session bleibt —
   Token und Crypto-Store liegen im WebKit-Datencontainer der App).
 - **iPhone**: IPA bauen + `devicectl … install` (Session bleibt ebenfalls).
