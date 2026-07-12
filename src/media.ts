@@ -83,6 +83,5 @@ export async function sendFile(client: MatrixClient, room: Room, file: File): Pr
     content.url = upload.content_uri;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await client.sendEvent(room.roomId, EventType.RoomMessage, content as any);
 }

@@ -63,7 +63,6 @@ export function VerificationPanel({ request, onDone, onClose }: Props) {
     return () => {
       request.off(VerificationRequestEvent.Change, onChange);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request]);
 
   const phase = request.phase;

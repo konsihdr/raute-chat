@@ -96,7 +96,6 @@ function AccountTab({ client }: { client: MatrixClient }) {
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, me]);
 
   const saveName = async () => {
@@ -333,7 +332,6 @@ function SessionsTab({
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client]);
 
   const verifyDevice = async (deviceId: string) => {

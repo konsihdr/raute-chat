@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
-# One-Click-Installer für MatrixClient.
+# One-Click-Installer für Raute Chat.
 #
 # Baut den Client und legt eine config.json mit Homeserver + Zugangsdaten
 # daneben — heraus kommt ein fertig vorkonfigurierter Ordner, den ein
 # einzelner Nutzer nur noch mit einem Webserver öffnen muss.
 #
 # Nutzung im geklonten Repo:
-#   ./scripts/install.sh -s https://matrix.example.org -u @alice:example.org -o ~/matrixclient
+#   ./scripts/install.sh -s https://matrix.example.org -u @alice:example.org -o ~/raute-chat
 #
 # Nutzung remote per curl (für den Ein-Befehl-Install eines Nutzers):
-#   curl -fsSL https://raw.githubusercontent.com/<user>/MatrixClient/main/scripts/install.sh \
-#     | bash -s -- -r https://github.com/<user>/MatrixClient.git \
+#   curl -fsSL https://git.hoerder.cloud/HDR/raute-chat/raw/branch/main/scripts/install.sh \
+#     | bash -s -- -r https://git.hoerder.cloud/HDR/raute-chat.git \
 #         -s https://matrix.example.org -u @alice:example.org -p 'geheim'
 #
 # Optionen:
@@ -20,7 +20,7 @@
 #   -p, --password PW      Passwort (alternativ: Umgebungsvariable MATRIX_PASSWORD
 #                          oder interaktive Abfrage)
 #   -d, --room RAUM        Raum-Alias/-ID, der nach dem Start ausgewählt wird
-#   -o, --out DIR          Zielordner (Standard: ./matrixclient)
+#   -o, --out DIR          Zielordner (Standard: ./raute-chat-app)
 #   -r, --repo URL         Git-Repo, falls das Skript außerhalb des Repos läuft
 #       --no-autologin     Zugangsdaten nur vorbelegen, nicht automatisch einloggen
 #   -h, --help             Diese Hilfe
@@ -31,13 +31,13 @@ HOMESERVER=""
 MATRIX_USER=""
 MATRIX_PASSWORD="${MATRIX_PASSWORD:-}"
 DEFAULT_ROOM=""
-OUT="./matrixclient"
+OUT="./raute-chat-app"
 REPO=""
 AUTO_LOGIN=true
 
 usage() {
-  # Der Kommentarkopf oben ist zugleich die Hilfe
-  sed -n '2,30p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//' || true
+  # Der Kommentarkopf oben ist zugleich die Hilfe (bis zur ersten Nicht-#-Zeile)
+  awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}" 2>/dev/null || true
 }
 
 while [[ $# -gt 0 ]]; do
@@ -72,7 +72,7 @@ if [[ -n "$MATRIX_USER" && -z "$MATRIX_PASSWORD" && "$AUTO_LOGIN" == true && -t 
 fi
 
 # Quellcode finden: liegt das Repo schon hier, nutzen wir es — sonst klonen.
-is_repo() { [[ -f "$1/package.json" ]] && grep -q '"name": "matrixclient"' "$1/package.json"; }
+is_repo() { [[ -f "$1/package.json" ]] && grep -q '"name": "raute-chat"' "$1/package.json"; }
 
 SRC=""
 CLEANUP=""
@@ -88,7 +88,7 @@ elif [[ -n "$REPO" ]]; then
   echo "==> Klone $REPO"
   git clone --depth 1 --quiet "$REPO" "$SRC"
 else
-  echo "Fehler: weder im MatrixClient-Repo, noch wurde --repo angegeben." >&2
+  echo "Fehler: weder im Raute-Chat-Repo, noch wurde --repo angegeben." >&2
   exit 1
 fi
 trap '[[ -n "$CLEANUP" ]] && rm -rf "$CLEANUP"' EXIT

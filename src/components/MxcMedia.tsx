@@ -31,7 +31,6 @@ export function MxcImage({
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, mxc]);
 
   if (failed) return <span className="dim">[image: {content.body ?? "?"} — unavailable]</span>;
@@ -82,7 +81,6 @@ export function Lightbox({
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, mxc]);
 
   useEffect(() => {
