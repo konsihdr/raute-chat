@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Raute Chat",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "identifier": "chat.raute.app",
   "build": {
     "frontendDist": "../dist",
