@@ -93,6 +93,14 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
 - **Schneller Start**: Sync-Cache in IndexedDB — Räume und Timelines
   stehen sofort beim Öffnen, der Sync läuft im Hintergrund weiter
   (spürbar v.a. auf dem iPhone).
+- **Update-Hinweis**: die Web-App zeigt `-!- update available — [reload]`
+  in der Statusleiste, sobald der Server eine neuere Version ausliefert
+  als die laufende Sitzung geladen hat — praktisch bei tagelang offenen
+  Chat-Sessions. Details: [`docs/betrieb.md`](docs/betrieb.md).
+- **Nutzungsstatistik**: im Server-Deployment self-hosted Analytics
+  (Plausible) — cookielos, ohne persistente IDs, same-origin proxied,
+  läuft nur im Web-Build. Details inkl. Cookie-Erklärung:
+  [`docs/betrieb.md`](docs/betrieb.md#analytics-plausible--wer-nutzt-die-app-und-cookies).
 - Slash-Kommandos: `/join` `/leave` `/msg` `/me` `/topic` `/nick` `/space`
   `/names` `/info` `/mute` `/unmute` `/verify` `/settings` `/shrug`
   `/help` (`//text` schickt einen mit `/` beginnenden Text)
@@ -184,7 +192,7 @@ npm run preview   # gebauten Client lokal testen
 
 ## Deployment (eigener Server, NetBird)
 
-Website + Docs und die Web-App laufen als zwei Docker-Container und
+Website + Docs, Web-App und Analytics laufen als Docker-Container und
 werden über das NetBird-Netz freigegeben — auf dem Server genügt:
 
 ```sh

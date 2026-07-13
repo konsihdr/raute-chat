@@ -1,9 +1,11 @@
-# Raute Chat auf dem eigenen Server — zwei statische Container:
-#   web  → Landing Page + /docs/   (Ordner website/, live per Bind-Mount:
-#                                   git pull genügt, kein Rebuild)
-#   app  → die Web-App             (wird im Dockerfile aus src/ gebaut)
+# Raute Chat auf dem eigenen Server — Website, Web-App und Analytics:
+#   web        → Landing Page + /docs/   (Ordner website/, live per Bind-Mount:
+#                                         git pull genügt, kein Rebuild)
+#   app        → die Web-App             (wird im Dockerfile aus src/ gebaut)
+#   plausible  → Nutzungsstatistik (self-hosted, cookielos) für web + app,
+#                same-origin über deren nginx-Proxys erreichbar (siehe unten)
 #
-# Start:            ./deploy.sh            (setzt BIND_IP auf die NetBird-IP)
+# Start:            ./deploy.sh            (setzt BIND_IP + erzeugt Secrets)
 # oder von Hand:    docker compose up -d --build
 #
 # BIND_IP steuert die Erreichbarkeit (aus .env, schreibt deploy.sh):
@@ -23,9 +25,85 @@ services:
       - "${BIND_IP:-127.0.0.1}:${WEB_PORT:-8480}:80"
     volumes:
       - ./website:/usr/share/nginx/html:ro
+      - ./deploy/web-nginx.conf:/etc/nginx/conf.d/default.conf:ro
 
   app:
     build: .
     restart: unless-stopped
     ports:
       - "${BIND_IP:-127.0.0.1}:${APP_PORT:-8481}:80"
+
+  # --- Plausible Analytics (self-hosted, cookielos, DSGVO-konform ohne
+  # Consent-Banner: keine Cookies, keine persistenten IDs, siehe
+  # docs/betrieb.md) --------------------------------------------------------
+  # Dashboard/Erstregistrierung: http://<bind-ip>:8482 — Besucher von
+  # web/app sehen diesen Port NIE: deren nginx-Configs proxien
+  # /js/script.js + /api/event same-origin zu diesem Container, damit
+  # weder ein zweiter Host noch Cross-Origin-Requests sichtbar werden.
+  # Setup basiert auf der offiziellen Referenz (github.com/plausible/
+  # community-edition, Branch v3.2.1) — nur um BIND_IP/Secrets ergänzt.
+  plausible:
+    image: ghcr.io/plausible/community-edition:v3.2.1
+    restart: unless-stopped
+    command: sh -c "/entrypoint.sh db createdb && /entrypoint.sh db migrate && /entrypoint.sh run"
+    depends_on:
+      plausible_db:
+        condition: service_healthy
+      plausible_events_db:
+        condition: service_healthy
+    volumes:
+      - plausible-data:/var/lib/plausible
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${ANALYTICS_PORT:-8482}:8000"
+    environment:
+      - TMPDIR=/var/lib/plausible/tmp
+      - BASE_URL=${PLAUSIBLE_BASE_URL:?fehlt — ./deploy.sh erzeugt Secrets & BASE_URL in .env}
+      - SECRET_KEY_BASE=${PLAUSIBLE_SECRET_KEY_BASE:?fehlt — ./deploy.sh erzeugt Secrets & BASE_URL in .env}
+      - DATABASE_URL=postgres://postgres:${PLAUSIBLE_DB_PASSWORD:?fehlt — ./deploy.sh erzeugt Secrets & BASE_URL in .env}@plausible_db:5432/plausible_db
+      - CLICKHOUSE_DATABASE_URL=http://plausible_events_db:8123/plausible_events_db
+      # invite_only (Default) lässt genau die erste Registrierung zu und
+      # sperrt danach ohne SMTP faktisch dicht — für einen Einzeladmin
+      # genau richtig. Nach der eigenen Registrierung optional in .env
+      # auf "true" stellen, wenn das auch zukünftig sicher sein soll.
+      - DISABLE_REGISTRATION=${PLAUSIBLE_DISABLE_REGISTRATION:-invite_only}
+
+  plausible_db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_PASSWORD=${PLAUSIBLE_DB_PASSWORD:?fehlt — ./deploy.sh erzeugt Secrets & BASE_URL in .env}
+    volumes:
+      - plausible-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      start_period: 1m
+
+  plausible_events_db:
+    image: clickhouse/clickhouse-server:24.12-alpine
+    restart: unless-stopped
+    volumes:
+      - plausible-events:/var/lib/clickhouse
+      - plausible-event-logs:/var/log/clickhouse-server
+      - ./deploy/clickhouse/logs.xml:/etc/clickhouse-server/config.d/logs.xml:ro
+      - ./deploy/clickhouse/ipv4-only.xml:/etc/clickhouse-server/config.d/ipv4-only.xml:ro
+      - ./deploy/clickhouse/low-resources.xml:/etc/clickhouse-server/config.d/low-resources.xml:ro
+      - ./deploy/clickhouse/default-profile-low-resources-overrides.xml:/etc/clickhouse-server/users.d/default-profile-low-resources-overrides.xml:ro
+    environment:
+      - CLICKHOUSE_SKIP_USER_SETUP=1
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 -O - http://127.0.0.1:8123/ping || exit 1"]
+      start_period: 1m
+
+volumes:
+  plausible-db:
+  plausible-events:
+  plausible-event-logs:
+  plausible-data:

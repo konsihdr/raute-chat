@@ -1,0 +1,6 @@
+<!-- Von github.com/plausible/community-edition (Branch v3.2.1) übernommen:
+     Docker-Bridge-Netzwerke haben standardmäßig kein IPv6 — ohne das hier
+     versucht ClickHouse [::]  zu binden und loggt dauerhaft Warnungen. -->
+<clickhouse>
+    <listen_host>0.0.0.0</listen_host>
+</clickhouse>

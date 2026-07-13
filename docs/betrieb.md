@@ -109,13 +109,14 @@ xcrun devicectl device process launch --device <ID> chat.raute.app
 
 ## Server-Deployment (Docker + NetBird)
 
-Website, Docs und Web-App laufen als zwei Docker-Container
+Website, Docs, Web-App und Nutzungsstatistik laufen als Docker-Container
 (`docker-compose.yml` im Repo-Root):
 
-| Container | Port (Standard) | Inhalt                                                  |
-| --------- | --------------- | ------------------------------------------------------- |
-| `web`     | `8480`          | `website/` — Landing Page + `/docs/`-Handbuch (Bind-Mount, `git pull` genügt) |
-| `app`     | `8481`          | die Web-App — wird im `Dockerfile` aus `src/` gebaut (Node nur im Build-Container) |
+| Container   | Port (Standard) | Inhalt                                                  |
+| ----------- | --------------- | -------------------------------------------------------- |
+| `web`       | `8480`          | `website/` — Landing Page + `/docs/`-Handbuch (Bind-Mount, `git pull` genügt) |
+| `app`       | `8481`          | die Web-App — wird im `Dockerfile` aus `src/` gebaut (Node nur im Build-Container) |
+| `plausible` | `8482`          | Analytics-Dashboard (Plausible Community Edition, + zwei DB-Container ohne eigenen Port) |
 
 Auf dem Server (braucht nur git, Docker und den NetBird-Client):
 
@@ -161,12 +162,81 @@ der PWA aus dem NetBird-Netz heraus gilt: HTTP ohne TLS reicht Browsern
 dafür nicht — entweder später hinter einen TLS-Reverse-Proxy hängen oder
 die App im Browser nutzen.
 
+## Analytics (Plausible) — wer nutzt die App, und Cookies
+
+**Kurzfassung: nirgends im Projekt wird ein Cookie gesetzt — weder von
+Raute Chat selbst noch von der Analytics-Lösung. Kein Cookie-Banner
+nötig**, weder auf der Website noch in der App. Im Detail:
+
+- Der Client (`src/matrix.ts`, `src/settings.ts`) speichert Session,
+  Einstellungen und den Sync-Cache ausschließlich in `localStorage` und
+  `IndexedDB` — Matrix-Auth läuft über einen Access-Token im Request-
+  Header, nicht über Cookies. Das war schon vor diesem Feature so.
+- [Plausible](https://plausible.io) (self-hosted, Community Edition)
+  zählt Besuche/App-Starts **ohne Cookies und ohne persistente IDs**:
+  eindeutige Besucher werden über einen täglich rotierenden Hash aus
+  IP + User-Agent + Domain erkannt, der nirgends gespeichert wird.
+  Genau deshalb gilt Plausible verbreitet als ohne Einwilligungsbanner
+  nutzbar (DSGVO/ePrivacy/TTDSG) — es ist aber kein Rechtsrat, im
+  Zweifel selbst/anwaltlich prüfen, gerade weil andere Personen (nicht
+  nur du) die App nutzen.
+- Erfasst wird nur: Seitenaufruf/App-Start, referrer, grobes
+  Land/Browser/OS (aus User-Agent/IP abgeleitet, IP selbst wird nicht
+  gespeichert) — keine Klarnamen, keine Matrix-IDs, keine Rauminhalte.
+- **Opt-out** für einzelne Nutzer: in der Browser-Konsole
+  `localStorage.plausible_ignore = "true"` setzen (vom Tracker-Skript
+  selbst respektiert, siehe `src/analytics.ts`).
+- Läuft **nur im Web-Build**, same-origin über die nginx-Configs von
+  `web`/`app` proxied (`/js/script.js`, `/api/event`) — Besucher sehen
+  nie einen zweiten Host. Die Tauri-Apps (Mac/iPhone) tracken nicht.
+- `localhost`/`127.0.0.1` trackt der Tracker selbst nie (eingebauter
+  Schutz gegen versehentliches Zählen von Entwicklung/Tests).
+
+**Einmalige Ersteinrichtung** nach dem ersten `./deploy.sh`:
+
+1. `http://<bind-ip>:8482/` öffnen → landet auf `/register` (erste
+   Registrierung ist trotz `DISABLE_REGISTRATION=invite_only` immer
+   erlaubt, danach ohne konfigurierten Mailversand faktisch dicht).
+2. Admin-Account anlegen.
+3. Zwei Sites registrieren, **Domain-Feld exakt so**:
+   - `raute.chat` (Website + `/docs/`)
+   - `app.raute.chat` (Web-App)
+
+   Diese Strings müssen nicht real per DNS existieren — der Tracker
+   sendet sie als freies Label (`data-domain` im `<script>`-Tag), keine
+   Domain-Validierung. Bewusst so gewählt, dass es unverändert
+   weiterläuft, falls `raute.chat`/`app.raute.chat` später per
+   Reverse-Proxy + echtem DNS live gehen (s.o., PWA/TLS-Hinweis).
+4. Optional in `.env`: `PLAUSIBLE_DISABLE_REGISTRATION=true`, danach
+   `./deploy.sh` erneut — sperrt Neuregistrierungen endgültig.
+
+Secrets (`PLAUSIBLE_SECRET_KEY_BASE`, `PLAUSIBLE_DB_PASSWORD`) erzeugt
+`deploy.sh` beim ersten Lauf automatisch in `.env` und lässt sie danach
+unangetastet (ein Wechsel würde alle Logins/Sessions im Dashboard
+invalidieren). `ANALYTICS_PORT` ist wie `WEB_PORT`/`APP_PORT` in `.env`
+überschreibbar.
+
+## Update-Hinweis in der App
+
+Die Web-App zeigt in der Statusleiste `-!- update available (vX.Y.Z) —
+[reload]`, sobald der Server eine neuere Version ausliefert als die
+gerade laufende Sitzung geladen hat (Vergleich gegen `version.json`,
+das `vite build` bei jedem Build mit der aktuellen `package.json`-
+Version neu schreibt — Mechanismus: `src/update.ts`, gepollt beim
+Start, danach alle 20 Minuten und beim Zurückkehren in den Tab). Sinnvoll,
+weil Chat-Sitzungen oft tagelang offen bleiben, ohne dass ein `git pull`
+auf dem Server bemerkt würde. Nur im Web-Build aktiv — die Tauri-Apps
+haben ohnehin keinen Auto-Updater (s.u.), ein Reload dort würde keine
+neue Version holen.
+
 ## Updates einspielen
 
 Der Client hat keinen Auto-Updater. Nach Änderungen:
 
-- **Server (Web + Website/Docs)**: auf dem Server `./deploy.sh` —
-  zieht git, baut die Container neu und prüft die Erreichbarkeit.
+- **Server (Web + Website/Docs + Analytics)**: auf dem Server
+  `./deploy.sh` — zieht git, baut die Container neu und prüft die
+  Erreichbarkeit. Nutzer mit offener Sitzung sehen den Update-Hinweis
+  oben binnen 20 Minuten.
 - **Web manuell**: `npm run build`, `dist/` neu ausliefern (config.json bleibt).
 - **Mac**: `npx tauri build`, App ersetzen/neu starten (Session bleibt —
   Token und Crypto-Store liegen im WebKit-Datencontainer der App).
