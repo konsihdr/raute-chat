@@ -216,6 +216,22 @@ unangetastet (ein Wechsel würde alle Logins/Sessions im Dashboard
 invalidieren). `ANALYTICS_PORT` ist wie `WEB_PORT`/`APP_PORT` in `.env`
 überschreibbar.
 
+## Impressum & security.txt
+
+- **`website/impressum/index.html`** — Gerüst nach § 5 DDG steht
+  (Haftungsausschluss, Kontakt-E-Mail `kontakt@raute.chat`), aber Name
+  und ladungsfähige Anschrift sind noch `[Platzhalter]` (deutlich als
+  solche markiert, Seite steht bis dahin auf `noindex`). **Vor dem
+  öffentlichen Go-live ausfüllen**, dann laut Kommentaren im Quelltext
+  `noindex` und den Warnbanner entfernen. Verlinkt aus dem Footer von
+  `website/index.html` und `website/docs/index.html`.
+- **`website/.well-known/security.txt`** (RFC 9116) — fertig,
+  `Contact: mailto:kontakt@raute.chat`, `Expires` jährlich erneuern.
+  `/security.txt` (Alt-Pfad) leitet per nginx dorthin um.
+- `kontakt@raute.chat` muss real existieren (Weiterleitung reicht) —
+  bislang nur als Adresse in beiden Dateien hinterlegt, noch keine
+  Mailbox/DNS-Eintrag dafür eingerichtet.
+
 ## Update-Hinweis in der App
 
 Die Web-App zeigt in der Statusleiste `-!- update available (vX.Y.Z) —

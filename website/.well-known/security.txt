@@ -1,0 +1,13 @@
+# Raute Chat — Security Policy (RFC 9116)
+# https://www.rfc-editor.org/rfc/rfc9116
+#
+# Sicherheitslücke gefunden? Bitte verantwortungsvoll melden (Details,
+# Reproduktionsschritte, betroffene Komponente) — Antwort so schnell wie
+# möglich, öffentliche Bekanntgabe bitte erst nach Rücksprache/Fix.
+#
+# Diese Datei mindestens jährlich prüfen/erneuern (Expires-Feld unten).
+
+Contact: mailto:kontakt@raute.chat
+Expires: 2027-07-13T00:00:00.000Z
+Preferred-Languages: de, en
+Canonical: https://raute.chat/.well-known/security.txt
