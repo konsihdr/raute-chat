@@ -17,6 +17,7 @@ import {
 } from "./matrix";
 import { isTauriApp, notifyAllowed, showNotification } from "./notify";
 import { initMobilePush } from "./push";
+import { watchForUpdates } from "./update";
 import { roomNetwork } from "./network";
 import { roomLabel } from "./format";
 import { sendFile } from "./media";
@@ -42,6 +43,7 @@ export default function App() {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [syncState, setSyncState] = useState("connecting");
   const [flash, setFlash] = useState<string | null>(null);
+  const [updateVersion, setUpdateVersion] = useState<string | null>(null);
   const [verification, setVerification] = useState<VerificationRequest | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [showSettings, setShowSettings] = useState(false);
@@ -275,6 +277,8 @@ export default function App() {
     const t = setTimeout(() => setFlash(null), 6000);
     return () => clearTimeout(t);
   }, [flash]);
+
+  useEffect(() => watchForUpdates(setUpdateVersion), []);
 
   // Zuletzt benachrichtigter Raum: bekommt die App kurz nach einer
   // Benachrichtigung den Fokus, war das sehr wahrscheinlich der Klick
@@ -590,6 +594,14 @@ export default function App() {
         <span className="chunk ident">[{me}]</span>
         {syncState !== "syncing" && syncState !== "prepared" && (
           <span className="chunk warn">[sync: {syncState}]</span>
+        )}
+        {updateVersion && (
+          <span className="chunk warn">
+            -!- update available (v{updateVersion}) —{" "}
+            <button className="linkbtn" onClick={() => location.reload()}>
+              [reload]
+            </button>
+          </span>
         )}
         {flash && <span className="chunk flash">-!- {flash}</span>}
         <span className="spacer" />
