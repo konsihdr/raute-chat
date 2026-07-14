@@ -15,7 +15,9 @@ export interface Session {
 
 export function loadSession(): Session | null {
   try {
-    const raw = localStorage.getItem(SESSION_KEY);
+    // "eingeloggt bleiben" landet in localStorage, sonst in sessionStorage
+    // (endet mit dem Browserfenster) — beim Laden gewinnt localStorage.
+    const raw = localStorage.getItem(SESSION_KEY) ?? sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as Session;
     return s.homeserverUrl && s.userId && s.accessToken ? s : null;
@@ -24,12 +26,54 @@ export function loadSession(): Session | null {
   }
 }
 
-export function saveSession(session: Session): void {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+/**
+ * `remember` an → localStorage (überlebt Browser-Schließen und Reboot) und
+ * wir fordern persistenten Speicher an, damit der Browser das Token nicht
+ * wegräumt (siehe requestPersistentStorage). `remember` aus → sessionStorage,
+ * der Login endet mit dem Browserfenster. Den jeweils anderen Store räumen
+ * wir, damit keine Kopie mit einem veralteten Token zurückbleibt.
+ */
+export function saveSession(session: Session, remember: boolean): void {
+  const raw = JSON.stringify(session);
+  if (remember) {
+    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.setItem(SESSION_KEY, raw);
+    void requestPersistentStorage();
+  } else {
+    localStorage.removeItem(SESSION_KEY);
+    sessionStorage.setItem(SESSION_KEY, raw);
+  }
 }
 
 export function clearSession(): void {
   localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
+}
+
+/** true, wenn die gespeicherte Session eine "eingeloggt bleiben"-Session ist. */
+export function sessionIsPersistent(): boolean {
+  return localStorage.getItem(SESSION_KEY) !== null;
+}
+
+/**
+ * Persistenten Speicher anfordern. Ohne das darf der Browser localStorage UND
+ * den IndexedDB-Sync-/Crypto-Store als "best effort" behandeln und unter
+ * Speicherdruck wegräumen; Safari/WebKit (ITP) löscht skript-beschreibbaren
+ * Speicher ohnehin nach ~7 Tagen ohne Interaktion. Genau deshalb "blieb" der
+ * Login bisher nicht. Ein gewährter Persistenz-Grant nimmt den Origin davon
+ * aus. Das ist funktionaler First-Party-Speicher (kein Tracking) → kein
+ * Cookie-Banner nötig. Best effort: nicht jeder Browser gewährt es sofort
+ * (Chrome nach Engagement-Heuristik, Firefox fragt nach), ein Fehlschlag darf
+ * den Login nie blockieren.
+ */
+export async function requestPersistentStorage(): Promise<boolean> {
+  try {
+    if (!navigator.storage?.persist) return false;
+    if (await navigator.storage.persisted()) return true;
+    return await navigator.storage.persist();
+  } catch {
+    return false;
+  }
 }
 
 /**

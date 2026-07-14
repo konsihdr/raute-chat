@@ -10,8 +10,10 @@ import {
   loadSession,
   loginWithPassword,
   openDirectMessage,
+  requestPersistentStorage,
   resolveLogin,
   saveSession,
+  sessionIsPersistent,
   setRoomMuted,
   type Session,
 } from "./matrix";
@@ -217,6 +219,10 @@ export default function App() {
       // bei jedem Seitenaufruf neu ein.
       const existing = loadSession();
       if (existing) {
+        // Persist-Grant bei jedem Start erneuern: Browser gewähren ihn oft
+        // erst nach etwas Engagement (mehrfache Besuche), also ruhig erneut
+        // fragen, wenn die Session bleiben soll.
+        if (sessionIsPersistent()) void requestPersistentStorage();
         connect(existing).catch((e) => {
           // lieber Login-Maske mit Fehler als ein hängender Boot-Screen
           setLoginError(`reconnect failed: ${errorMessage(e)}`);
@@ -227,7 +233,7 @@ export default function App() {
       if (cfg.autoLogin && cfg.homeserverUrl && cfg.userId && cfg.password) {
         try {
           const s = await loginWithPassword(cfg.homeserverUrl, cfg.userId, cfg.password);
-          saveSession(s);
+          saveSession(s, true);
           void connect(s);
           return;
         } catch (e) {
@@ -357,12 +363,12 @@ export default function App() {
     }
   };
 
-  const handleLogin = async (userInput: string, password: string) => {
+  const handleLogin = async (userInput: string, password: string, remember: boolean) => {
     setLoginError(null);
     try {
       const { user, homeserverUrl } = await resolveLogin(userInput, config.homeserverUrl);
       const s = await loginWithPassword(homeserverUrl, user, password);
-      saveSession(s);
+      saveSession(s, remember);
       await connect(s);
     } catch (e) {
       setLoginError(errorMessage(e));
