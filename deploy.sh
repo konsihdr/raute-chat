@@ -56,17 +56,6 @@ write_var() {
   fi
 }
 
-# Secret NUR erzeugen, wenn es noch nicht existiert — einmal gesetzt,
-# bleibt es über Redeploys stabil (sonst verliert Plausible bei jedem
-# Lauf alle Logins/Sessions, weil SECRET_KEY_BASE sich ändert).
-ensure_secret() {
-  local key="$1" gen_cmd="$2"
-  touch .env
-  if ! grep -q "^${key}=" .env; then
-    echo "${key}=$(eval "$gen_cmd")" >>.env
-  fi
-}
-
 # Optionalen Wert aus .env lesen, sonst Default. Das "|| true" ist Pflicht:
 # unter `set -e` würde ein grep ohne Treffer (Exit 1) sonst das ganze
 # Skript lautlos beenden, sobald das Ergebnis einer Variable zugewiesen wird.
@@ -91,7 +80,6 @@ main() {
 
   command -v docker >/dev/null 2>&1 || { echo "Fehler: docker fehlt (https://docs.docker.com/engine/install/)." >&2; exit 1; }
   docker compose version >/dev/null 2>&1 || { echo "Fehler: docker compose (v2-Plugin) fehlt." >&2; exit 1; }
-  command -v openssl >/dev/null 2>&1 || { echo "Fehler: openssl fehlt (wird für die Analytics-Secrets gebraucht)." >&2; exit 1; }
 
   if [[ "$no_pull" == false ]] && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     echo "==> git pull"
@@ -112,17 +100,6 @@ main() {
     fi
   fi
   write_var BIND_IP "$bind"
-
-  # --- Analytics-Secrets & BASE_URL -----------------------------------------
-  # SECRET_KEY_BASE/DB-Passwort einmalig erzeugen (Plausible-eigene Vorgabe:
-  # `openssl rand -base64 48`); BASE_URL dagegen bei jedem Lauf neu setzen,
-  # falls sich Bind-IP oder Port geändert haben (steuert u.a. den CSWSH-
-  # Schutz des Live-Dashboards, muss also immer stimmen).
-  local analytics_port
-  analytics_port="$(env_var ANALYTICS_PORT 8482)"
-  ensure_secret PLAUSIBLE_SECRET_KEY_BASE "openssl rand -base64 48"
-  ensure_secret PLAUSIBLE_DB_PASSWORD "openssl rand -hex 24"
-  write_var PLAUSIBLE_BASE_URL "http://$bind:$analytics_port"
 
   echo "==> Baue und starte Container (bind: $bind)"
   docker compose up -d --build --remove-orphans
@@ -153,26 +130,17 @@ main() {
   }
   check web "$web_port" 5 2
   check app "$app_port" 5 2
-  # Erster Start: Postgres- und ClickHouse-Migrationen brauchen bis zu ~1 min,
-  # bevor Plausible überhaupt einen Port öffnet — entsprechend geduldiger.
-  check plausible "$analytics_port" 40 3
   [[ "$ok" == true ]] || exit 1
 
   echo
   echo "==> Fertig. Freigabe im NetBird-Netz:"
   echo "      Website + Docs:  http://$bind:$web_port/   (Docs: /docs/)"
   echo "      Web-App:         http://$bind:$app_port/"
-  echo "      Analytics:       http://$bind:$analytics_port/   (Plausible-Dashboard)"
   echo
   echo "    Wer zugreifen darf, steuern die Access-Policies im NetBird-Dashboard"
-  echo "    (Peer-Gruppe dieses Servers → Gruppe der Nutzer-Geräte, TCP $web_port/$app_port/$analytics_port)."
+  echo "    (Peer-Gruppe dieses Servers → Gruppe der Nutzer-Geräte, TCP $web_port/$app_port)."
   echo "    Hübsche Namen statt der IP: NetBird-DNS nutzt den Peer-Namen, z.B."
   echo "    http://<peer-name>.netbird.selfhosted:$app_port/ — siehe Dashboard → DNS."
-  echo
-  echo "    Falls noch nicht geschehen: einmal http://$bind:$analytics_port/ öffnen"
-  echo "    und den ersten (Admin-)Account anlegen, danach dort zwei Sites"
-  echo "    registrieren — Domain-Feld exakt: 'raute.chat' und 'app.raute.chat'"
-  echo "    (siehe docs/betrieb.md → Analytics)."
 }
 
 main "$@"

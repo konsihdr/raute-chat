@@ -97,10 +97,6 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
   in der Statusleiste, sobald der Server eine neuere Version ausliefert
   als die laufende Sitzung geladen hat — praktisch bei tagelang offenen
   Chat-Sessions. Details: [`docs/betrieb.md`](docs/betrieb.md).
-- **Nutzungsstatistik**: im Server-Deployment self-hosted Analytics
-  (Plausible) — cookielos, ohne persistente IDs, same-origin proxied,
-  läuft nur im Web-Build. Details inkl. Cookie-Erklärung:
-  [`docs/betrieb.md`](docs/betrieb.md#analytics-plausible--wer-nutzt-die-app-und-cookies).
 - Slash-Kommandos: `/join` `/leave` `/msg` `/me` `/topic` `/nick` `/space`
   `/names` `/info` `/mute` `/unmute` `/verify` `/settings` `/shrug`
   `/help` (`//text` schickt einen mit `/` beginnenden Text)
@@ -192,8 +188,8 @@ npm run preview   # gebauten Client lokal testen
 
 ## Deployment (eigener Server, NetBird)
 
-Website + Docs, Web-App und Analytics laufen als Docker-Container und
-werden über das NetBird-Netz freigegeben — auf dem Server genügt:
+Website + Docs und Web-App laufen als Docker-Container und werden über
+das NetBird-Netz freigegeben — auf dem Server genügt:
 
 ```sh
 git clone https://git.hoerder.cloud/HDR/raute-chat.git && cd raute-chat
