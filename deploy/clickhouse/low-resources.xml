@@ -1,6 +1,0 @@
-<!-- Von github.com/plausible/community-edition (Branch v3.2.1) übernommen:
-     kleinerer Mark-Cache für Server mit < 16 GB RAM.
-     https://clickhouse.com/docs/en/operations/server-configuration-parameters/settings#mark_cache_size -->
-<clickhouse>
-    <mark_cache_size>524288000</mark_cache_size>
-</clickhouse>

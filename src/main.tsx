@@ -1,9 +1,6 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { initAnalytics } from "./analytics";
 import "./irc.css";
-
-initAnalytics();
 
 // iOS-Tastatur: die WKWebView verkleinert nur den Visual Viewport, nicht
 // das Layout — ohne Kopplung schiebt sich die Seite beim Fokussieren der
