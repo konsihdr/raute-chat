@@ -675,6 +675,25 @@ button.roomlist-header:hover {
   border-color: var(--accent);
 }
 
+/* "keep me logged in" — Häkchen inline, nicht als gedehntes Textfeld */
+.loginbox label.remember {
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.loginbox label.remember input {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .loginbox button[type="submit"] {
   display: block;
   margin: 14px auto 0;
