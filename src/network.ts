@@ -88,7 +88,11 @@ export function roomNetwork(client: MatrixClient, room: Room): Network | null {
 }
 
 function detect(client: MatrixClient, room: Room): Network | null {
-  // 1. Bridge-State-Event
+  const myDomain = (client.getUserId() ?? "").split(":")[1];
+  const roomDomain = room.roomId.split(":")[1];
+  const isForeign = !!roomDomain && !!myDomain && roomDomain !== myDomain;
+
+  // 1. Explizites Bridge-State-Event (MSC2346) — verlässlich, gilt immer.
   for (const type of ["m.bridge", "uk.half-shot.bridge"]) {
     for (const ev of room.currentState.getStateEvents(type)) {
       const proto = (ev.getContent().protocol as { id?: string } | undefined)?.id ?? "";
@@ -97,24 +101,28 @@ function detect(client: MatrixClient, room: Room): Network | null {
     }
   }
 
-  // 2. Bridge-Bot oder Ghost-User unter den Mitgliedern — aber nur, wenn
-  //    GENAU EIN Netzwerk vertreten ist. Räume mit mehreren Bridge-Bots
-  //    (z.B. ein "Bridge Control" mit allen Bots) sind Matrix-Räume.
-  const found = new Set<Network>();
-  for (const member of room.getMembers()) {
-    const local = member.userId.slice(1).split(":")[0].toLowerCase();
-    for (const n of BRIDGES) {
-      if (local === `${n.key}bot` || local.startsWith(`${n.key}_`) || local.startsWith(`${n.key}-`)) {
-        found.add(n);
+  // 2. Fuzzy-Heuristik über Bridge-Bot-/Ghost-Mitglieder — NUR für eigene
+  //    Räume. Bridge-Ghosts legt die eigene Bridge auf dem EIGENEN
+  //    Homeserver an; in einem föderierten Fremdraum (z.B. GNOME auf
+  //    gnome.org, 800+ Mitglieder) ist ein ähnlich benannter Nutzer wie
+  //    @irc_…:gnome.org ein normaler Teilnehmer, kein Bridge-Marker —
+  //    sonst kippt der ganze Raum fälschlich auf "IRC" (Issue #4). Und nur,
+  //    wenn GENAU EIN Netzwerk vertreten ist (mehrere Bots = Matrix-Steuerraum).
+  if (!isForeign) {
+    const found = new Set<Network>();
+    for (const member of room.getMembers()) {
+      const local = member.userId.slice(1).split(":")[0].toLowerCase();
+      for (const n of BRIDGES) {
+        if (local === `${n.key}bot` || local.startsWith(`${n.key}_`) || local.startsWith(`${n.key}-`)) {
+          found.add(n);
+        }
       }
     }
+    if (found.size === 1) return [...found][0];
   }
-  if (found.size === 1) return [...found][0];
 
-  // 3. Raum eines fremden Matrix-Servers
-  const myDomain = (client.getUserId() ?? "").split(":")[1];
-  const roomDomain = room.roomId.split(":")[1];
-  if (roomDomain && myDomain && roomDomain !== myDomain) {
+  // 3. Fremder Server → föderierter Matrix-Raum.
+  if (isForeign) {
     return { key: "matrix", tag: shortDomain(roomDomain), label: roomDomain };
   }
 
