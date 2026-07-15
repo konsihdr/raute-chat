@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { EventType, type MatrixClient, type Room } from "matrix-js-sdk";
 import { roomLabel } from "../format";
-import { roomNetwork } from "../network";
+import { ALL_NETWORKS, autoNetwork, getNetworkOverride, setNetworkOverride } from "../network";
 
 function stateContent(room: Room, type: EventType | string): Record<string, unknown> {
   return room.currentState.getStateEvents(type as EventType, "")?.getContent() ?? {};
@@ -11,10 +11,13 @@ function stateContent(room: Room, type: EventType | string): Record<string, unkn
 export function RoomInfo({
   client,
   room,
+  onChange,
   onClose,
 }: {
   client: MatrixClient;
   room: Room;
+  /** nach einer Netzwerk-Änderung: Neu-Rendern anstoßen (Sidebar + dieses Panel) */
+  onChange: () => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -26,13 +29,13 @@ export function RoomInfo({
   }, [onClose]);
 
   const encryption = stateContent(room, EventType.RoomEncryption).algorithm as string | undefined;
-  const net = roomNetwork(client, room);
+  const auto = autoNetwork(client, room);
+  const override = getNetworkOverride(room.roomId);
   const me = room.getMember(client.getUserId() ?? "");
   const rows: [string, string][] = [
     ["name", room.name || "—"],
     ["alias", room.getCanonicalAlias() ?? "—"],
     ["room id", room.roomId],
-    ["network", net ? net.label : "Matrix (eigener Server)"],
     ["encryption", encryption ? `yes — ${encryption}` : "no"],
     ["members", String(room.getJoinedMemberCount())],
     ["your power", String(me?.powerLevel ?? 0)],
@@ -58,6 +61,28 @@ export function RoomInfo({
             <span className="infovalue">{value}</span>
           </div>
         ))}
+        <div className="inforow">
+          <span className="infolabel">network</span>
+          <span className="infovalue">
+            <select
+              className="net-select"
+              value={override}
+              onChange={(e) => {
+                setNetworkOverride(room.roomId, e.target.value);
+                onChange();
+              }}
+              title="assign this room's messenger network manually (used for grouping/sorting)"
+            >
+              <option value="">auto{auto ? ` → ${auto.label}` : " → Matrix (eigener Server)"}</option>
+              <option value="matrix">Matrix (eigener Server)</option>
+              {ALL_NETWORKS.map((n) => (
+                <option key={n.key} value={n.key}>
+                  {n.label}
+                </option>
+              ))}
+            </select>
+          </span>
+        </div>
         {topic && (
           <div className="inforow">
             <span className="infolabel">topic</span>

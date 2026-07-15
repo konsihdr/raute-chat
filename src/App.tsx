@@ -730,7 +730,7 @@ export default function App() {
         </section>
       </div>
       {showRoomInfo && selectedRoom && (
-        <RoomInfo client={client} room={selectedRoom} onClose={() => setShowRoomInfo(false)} />
+        <RoomInfo client={client} room={selectedRoom} onChange={bump} onClose={() => setShowRoomInfo(false)} />
       )}
       {userInfo && (
         <UserInfo

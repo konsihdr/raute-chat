@@ -29,12 +29,62 @@ const BRIDGES: Network[] = [
 
 const cache = new Map<string, Network | null>();
 
-export function roomNetwork(client: MatrixClient, room: Room): Network | null {
+const OVERRIDE_KEY = "matrixclient.network.overrides";
+
+/**
+ * Manuelle Netzwerk-Zuordnung pro Raum (localStorage) — schlägt die
+ * Heuristik, wenn die mal danebenliegt (Issue #4). Wert: ein Bridge-key
+ * aus BRIDGES, "matrix" (eigener Server, kein Tag) oder Abwesenheit =
+ * automatisch erkennen.
+ */
+function loadOverrides(): Map<string, string> {
+  try {
+    const obj = JSON.parse(localStorage.getItem(OVERRIDE_KEY) ?? "{}") as Record<string, string>;
+    return new Map(Object.entries(obj));
+  } catch {
+    return new Map();
+  }
+}
+const overrides = loadOverrides();
+
+/** Manuell wählbare Bridge-Netzwerke fürs Override-Menü. */
+export const ALL_NETWORKS: readonly Network[] = BRIDGES;
+
+/** Aktuelles Override eines Raums ("" = automatisch erkennen). */
+export function getNetworkOverride(roomId: string): string {
+  return overrides.get(roomId) ?? "";
+}
+
+/** Override setzen und speichern ("" = wieder automatisch erkennen). */
+export function setNetworkOverride(roomId: string, key: string): void {
+  if (key) overrides.set(roomId, key);
+  else overrides.delete(roomId);
+  localStorage.setItem(OVERRIDE_KEY, JSON.stringify(Object.fromEntries(overrides)));
+}
+
+function resolveOverride(key: string): Network | null {
+  if (key === "matrix") return null; // eigener Server → Matrix-Bucket, kein Tag
+  return BRIDGES.find((n) => n.key === key) ?? null;
+}
+
+/** Automatisch erkanntes Netzwerk — ignoriert ein manuelles Override. */
+export function autoNetwork(client: MatrixClient, room: Room): Network | null {
   const cached = cache.get(room.roomId);
   if (cached !== undefined) return cached;
   const net = detect(client, room);
   cache.set(room.roomId, net);
   return net;
+}
+
+/**
+ * Effektives Netzwerk eines Raums: manuelles Override (falls gesetzt),
+ * sonst die automatische Erkennung. Steuert Gruppierung/Sortierung in der
+ * Sidebar und die Netzwerk-Tags.
+ */
+export function roomNetwork(client: MatrixClient, room: Room): Network | null {
+  const ov = overrides.get(room.roomId);
+  if (ov !== undefined) return resolveOverride(ov);
+  return autoNetwork(client, room);
 }
 
 function detect(client: MatrixClient, room: Room): Network | null {

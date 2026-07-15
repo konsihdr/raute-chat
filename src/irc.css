@@ -1035,6 +1035,21 @@ button.roomlist-header:hover {
   white-space: pre-wrap;
 }
 
+/* Netzwerk-Auswahl (Issue #4): manuelle Zuordnung im Rauminfo-Overlay */
+.net-select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  font: inherit;
+  padding: 1px 4px;
+  cursor: pointer;
+}
+
+.net-select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
 @media (max-width: 700px) {
   /* Nickliste mobil als Overlay von rechts */
   .chatbody {
