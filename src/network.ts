@@ -29,7 +29,46 @@ const BRIDGES: Network[] = [
 
 const cache = new Map<string, Network | null>();
 
-export function roomNetwork(client: MatrixClient, room: Room): Network | null {
+const OVERRIDE_KEY = "matrixclient.network.overrides";
+
+/**
+ * Manuelle Netzwerk-Zuordnung pro Raum (localStorage) — schlägt die
+ * Heuristik, wenn die mal danebenliegt (Issue #4). Wert: ein Bridge-key
+ * aus BRIDGES, "matrix" (eigener Server, kein Tag) oder Abwesenheit =
+ * automatisch erkennen.
+ */
+function loadOverrides(): Map<string, string> {
+  try {
+    const obj = JSON.parse(localStorage.getItem(OVERRIDE_KEY) ?? "{}") as Record<string, string>;
+    return new Map(Object.entries(obj));
+  } catch {
+    return new Map();
+  }
+}
+const overrides = loadOverrides();
+
+/** Manuell wählbare Bridge-Netzwerke fürs Override-Menü. */
+export const ALL_NETWORKS: readonly Network[] = BRIDGES;
+
+/** Aktuelles Override eines Raums ("" = automatisch erkennen). */
+export function getNetworkOverride(roomId: string): string {
+  return overrides.get(roomId) ?? "";
+}
+
+/** Override setzen und speichern ("" = wieder automatisch erkennen). */
+export function setNetworkOverride(roomId: string, key: string): void {
+  if (key) overrides.set(roomId, key);
+  else overrides.delete(roomId);
+  localStorage.setItem(OVERRIDE_KEY, JSON.stringify(Object.fromEntries(overrides)));
+}
+
+function resolveOverride(key: string): Network | null {
+  if (key === "matrix") return null; // eigener Server → Matrix-Bucket, kein Tag
+  return BRIDGES.find((n) => n.key === key) ?? null;
+}
+
+/** Automatisch erkanntes Netzwerk — ignoriert ein manuelles Override. */
+export function autoNetwork(client: MatrixClient, room: Room): Network | null {
   const cached = cache.get(room.roomId);
   if (cached !== undefined) return cached;
   const net = detect(client, room);
@@ -37,8 +76,23 @@ export function roomNetwork(client: MatrixClient, room: Room): Network | null {
   return net;
 }
 
+/**
+ * Effektives Netzwerk eines Raums: manuelles Override (falls gesetzt),
+ * sonst die automatische Erkennung. Steuert Gruppierung/Sortierung in der
+ * Sidebar und die Netzwerk-Tags.
+ */
+export function roomNetwork(client: MatrixClient, room: Room): Network | null {
+  const ov = overrides.get(room.roomId);
+  if (ov !== undefined) return resolveOverride(ov);
+  return autoNetwork(client, room);
+}
+
 function detect(client: MatrixClient, room: Room): Network | null {
-  // 1. Bridge-State-Event
+  const myDomain = (client.getUserId() ?? "").split(":")[1];
+  const roomDomain = room.roomId.split(":")[1];
+  const isForeign = !!roomDomain && !!myDomain && roomDomain !== myDomain;
+
+  // 1. Explizites Bridge-State-Event (MSC2346) — verlässlich, gilt immer.
   for (const type of ["m.bridge", "uk.half-shot.bridge"]) {
     for (const ev of room.currentState.getStateEvents(type)) {
       const proto = (ev.getContent().protocol as { id?: string } | undefined)?.id ?? "";
@@ -47,24 +101,28 @@ function detect(client: MatrixClient, room: Room): Network | null {
     }
   }
 
-  // 2. Bridge-Bot oder Ghost-User unter den Mitgliedern — aber nur, wenn
-  //    GENAU EIN Netzwerk vertreten ist. Räume mit mehreren Bridge-Bots
-  //    (z.B. ein "Bridge Control" mit allen Bots) sind Matrix-Räume.
-  const found = new Set<Network>();
-  for (const member of room.getMembers()) {
-    const local = member.userId.slice(1).split(":")[0].toLowerCase();
-    for (const n of BRIDGES) {
-      if (local === `${n.key}bot` || local.startsWith(`${n.key}_`) || local.startsWith(`${n.key}-`)) {
-        found.add(n);
+  // 2. Fuzzy-Heuristik über Bridge-Bot-/Ghost-Mitglieder — NUR für eigene
+  //    Räume. Bridge-Ghosts legt die eigene Bridge auf dem EIGENEN
+  //    Homeserver an; in einem föderierten Fremdraum (z.B. GNOME auf
+  //    gnome.org, 800+ Mitglieder) ist ein ähnlich benannter Nutzer wie
+  //    @irc_…:gnome.org ein normaler Teilnehmer, kein Bridge-Marker —
+  //    sonst kippt der ganze Raum fälschlich auf "IRC" (Issue #4). Und nur,
+  //    wenn GENAU EIN Netzwerk vertreten ist (mehrere Bots = Matrix-Steuerraum).
+  if (!isForeign) {
+    const found = new Set<Network>();
+    for (const member of room.getMembers()) {
+      const local = member.userId.slice(1).split(":")[0].toLowerCase();
+      for (const n of BRIDGES) {
+        if (local === `${n.key}bot` || local.startsWith(`${n.key}_`) || local.startsWith(`${n.key}-`)) {
+          found.add(n);
+        }
       }
     }
+    if (found.size === 1) return [...found][0];
   }
-  if (found.size === 1) return [...found][0];
 
-  // 3. Raum eines fremden Matrix-Servers
-  const myDomain = (client.getUserId() ?? "").split(":")[1];
-  const roomDomain = room.roomId.split(":")[1];
-  if (roomDomain && myDomain && roomDomain !== myDomain) {
+  // 3. Fremder Server → föderierter Matrix-Raum.
+  if (isForeign) {
     return { key: "matrix", tag: shortDomain(roomDomain), label: roomDomain };
   }
 
