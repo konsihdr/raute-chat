@@ -189,6 +189,18 @@ function AppearanceTab({ settings, onChange }: { settings: Settings; onChange: (
           ))}
         </select>
       </div>
+      <div className="setting-row">
+        <span className="setting-label">grouping</span>
+        <select
+          value={settings.roomGrouping}
+          onChange={(e) => onChange({ ...settings, roomGrouping: e.target.value as Settings["roomGrouping"] })}
+        >
+          <option value="network">by network</option>
+          <option value="spaces">by space</option>
+          <option value="none">none (flat list)</option>
+        </select>
+        <span className="dim">Raumliste in der Seitenleiste</span>
+      </div>
       <label className="setting-row">
         <span className="setting-label">inline images</span>
         <input

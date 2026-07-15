@@ -631,6 +631,8 @@ export default function App() {
           client={client}
           rooms={rooms}
           selectedRoomId={selectedRoomId}
+          grouping={settings.roomGrouping}
+          onGroupingChange={(roomGrouping) => updateSettings({ ...settings, roomGrouping })}
           onSelect={(roomId) => {
             setSelectedRoomId(roomId);
             setSidebarOpen(false);

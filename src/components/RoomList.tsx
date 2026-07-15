@@ -3,6 +3,7 @@ import { EventType, NotificationCountType, type MatrixClient, type Room } from "
 import { isRoomMuted } from "../matrix";
 import { foreignDomain, roomNetwork, type Network } from "../network";
 import { roomLabel } from "../format";
+import type { Settings } from "../settings";
 
 interface Props {
   client: MatrixClient;
@@ -11,13 +12,13 @@ interface Props {
   onSelect: (roomId: string) => void;
   onAcceptInvite: (roomId: string) => void;
   onBrowseSpace: (space: Room) => void;
+  grouping: Settings["roomGrouping"];
+  onGroupingChange: (grouping: Settings["roomGrouping"]) => void;
 }
 
 type SortMode = "activity" | "alpha";
-type GroupMode = "network" | "space";
 
 const SORT_KEY = "matrixclient.sidebar.sort";
-const GROUP_KEY = "matrixclient.sidebar.group";
 const COLLAPSED_KEY = "matrixclient.sidebar.collapsed";
 
 function loadCollapsed(): Set<string> {
@@ -35,13 +36,18 @@ function loadCollapsed(): Set<string> {
  * ohne Space unter "queries". Sektionen sind einklappbar, Sortierung
  * per Klick umschaltbar (Aktivität ↔ Alphabet) — beides bleibt gespeichert.
  */
-export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvite, onBrowseSpace }: Props) {
+export function RoomList({
+  client,
+  rooms,
+  selectedRoomId,
+  onSelect,
+  onAcceptInvite,
+  onBrowseSpace,
+  grouping,
+  onGroupingChange,
+}: Props) {
   const [sort, setSort] = useState<SortMode>(() =>
     localStorage.getItem(SORT_KEY) === "alpha" ? "alpha" : "activity",
-  );
-  // Default: nach Messenger/Netzwerk gruppieren; "space" = alte Space-Ansicht
-  const [group, setGroup] = useState<GroupMode>(() =>
-    localStorage.getItem(GROUP_KEY) === "space" ? "space" : "network",
   );
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
 
@@ -51,10 +57,10 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
     localStorage.setItem(SORT_KEY, next);
   };
 
-  const toggleGroup = () => {
-    const next: GroupMode = group === "network" ? "space" : "network";
-    setGroup(next);
-    localStorage.setItem(GROUP_KEY, next);
+  // Toolbar-Button: network → spaces → none → network (dieselbe Einstellung
+  // wie im Settings-Dialog, liegt in settings.roomGrouping).
+  const cycleGroup = () => {
+    onGroupingChange(grouping === "network" ? "spaces" : grouping === "spaces" ? "none" : "network");
   };
 
   const toggleSection = (key: string) => {
@@ -73,7 +79,14 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
 
   const sections: { key: string; label: string; rooms: Room[]; space?: Room }[] = [];
 
-  if (group === "network") {
+  if (grouping === "none") {
+    // Gruppierung aus: alle Räume (inkl. DMs) flach in EINER Sektion.
+    sections.push({
+      key: "::all",
+      label: "rooms",
+      rooms: joined.filter((r) => !r.isSpaceRoom()),
+    });
+  } else if (grouping === "network") {
     // Nach Messenger gruppieren: matrix zuerst, dann Netzwerke a–z,
     // Direktnachrichten wie im IRC gesammelt unter queries.
     const buckets = new Map<string, { label: string; rooms: Room[] }>();
@@ -107,6 +120,8 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
     for (const [key, bucket] of ordered) {
       sections.push({ key, label: bucket.label, rooms: bucket.rooms });
     }
+    const dms = joined.filter((r) => !r.isSpaceRoom() && dmIds.has(r.roomId));
+    sections.push({ key: "::queries", label: "queries", rooms: dms });
   } else {
     // Space → beigetretene Kind-Räume (über m.space.child-State des Space).
     // Auch Spaces ohne beigetretene Kinder bleiben sichtbar — sonst käme
@@ -130,11 +145,6 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
     sections.push({ key: "::queries", label: "queries", rooms: rest.filter((r) => dmIds.has(r.roomId)) });
   }
 
-  if (group === "network") {
-    const dms = joined.filter((r) => !r.isSpaceRoom() && dmIds.has(r.roomId));
-    sections.push({ key: "::queries", label: "queries", rooms: dms });
-  }
-
   const cmp =
     sort === "alpha"
       ? (a: Room, b: Room) => roomLabel(a).localeCompare(roomLabel(b))
@@ -154,8 +164,8 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
         <button className="linkbtn" onClick={toggleSort} title="toggle sorting">
           sort: {sort === "alpha" ? "a–z" : "activity"}
         </button>
-        <button className="linkbtn" onClick={toggleGroup} title="group by messenger network or by space">
-          group: {group === "network" ? "network" : "spaces"}
+        <button className="linkbtn" onClick={cycleGroup} title="cycle grouping: network → spaces → none">
+          group: {grouping}
         </button>
         <button
           className="linkbtn"
@@ -173,7 +183,7 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
         // Der Netzwerk-Tag am Raum ist innerhalb einer Netzwerk-Sektion
         // redundant (die Sektion IST das Netzwerk) — nur in den gemischten
         // Sektionen "queries" und der Space-Ansicht zeigen.
-        const showNet = group === "network" ? section.key === "::queries" : true;
+        const showNet = grouping === "network" ? section.key === "::queries" : true;
         return (
           <div key={section.key}>
             <div className="roomlist-headerrow">
