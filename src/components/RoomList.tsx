@@ -80,8 +80,21 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
     for (const room of joined) {
       if (room.isSpaceRoom() || dmIds.has(room.roomId)) continue;
       const net = roomNetwork(client, room);
-      const key = net ? `net::${net.key}` : "net::matrix";
-      const label = net ? net.label.toLowerCase() : "matrix";
+      // Eigener Server → "matrix"; fremder Matrix-Server → eigene Sektion
+      // je Domain (net.key ist dort immer "matrix", unterschieden über die
+      // Domain in net.label); Bridge → eine Sektion pro Netzwerk.
+      let key: string;
+      let label: string;
+      if (!net) {
+        key = "net::matrix";
+        label = "matrix";
+      } else if (net.key === "matrix") {
+        key = `net::server::${net.label}`;
+        label = net.label;
+      } else {
+        key = `net::${net.key}`;
+        label = net.label.toLowerCase();
+      }
       const bucket = buckets.get(key) ?? { label, rooms: [] };
       bucket.rooms.push(room);
       buckets.set(key, bucket);
@@ -157,6 +170,10 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
         if (section.rooms.length === 0 && !section.space) return null;
         const isCollapsed = collapsed.has(section.key);
         const unreadSum = section.rooms.reduce((n, r) => n + (r.getUnreadNotificationCount() ?? 0), 0);
+        // Der Netzwerk-Tag am Raum ist innerhalb einer Netzwerk-Sektion
+        // redundant (die Sektion IST das Netzwerk) — nur in den gemischten
+        // Sektionen "queries" und der Space-Ansicht zeigen.
+        const showNet = group === "network" ? section.key === "::queries" : true;
         return (
           <div key={section.key}>
             <div className="roomlist-headerrow">
@@ -184,7 +201,7 @@ export function RoomList({ client, rooms, selectedRoomId, onSelect, onAcceptInvi
                   room={room}
                   selected={room.roomId === selectedRoomId}
                   muted={isRoomMuted(client, room.roomId)}
-                  net={roomNetwork(client, room)}
+                  net={showNet ? roomNetwork(client, room) : null}
                   onSelect={onSelect}
                 />
               ))}
