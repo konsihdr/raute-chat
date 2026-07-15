@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { EventType, MsgType, RelationType, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
 import { formatTime, nickColor } from "../format";
 import type { MediaContent } from "../media";
@@ -41,6 +41,29 @@ export function MessageLog({ client, room, settings, onUserClick, onReply }: Pro
   const me = client.getUserId() ?? "";
 
   const events = room.getLiveTimeline().getEvents();
+
+  // "new messages"-Trennlinie: die Leseposition beim Öffnen des Raums EINMAL
+  // festhalten (ignoreSynthetic=true → der servergestützte Stand vom letzten
+  // Besuch, nicht die gerade automatisch gesendete Lese-Quittung), damit die
+  // Linie stehen bleibt, während man liest. Wird bei Raumwechsel neu gesetzt.
+  const readBoundaryRef = useRef<{ roomId: string | null; eventId: string | null }>({
+    roomId: null,
+    eventId: null,
+  });
+  if (readBoundaryRef.current.roomId !== room.roomId) {
+    readBoundaryRef.current = { roomId: room.roomId, eventId: room.getEventReadUpTo(me, true) };
+  }
+  // Index der ersten ungelesenen (= neuen) Nachricht. Nur wenn die Grenze im
+  // geladenen Fenster liegt und nicht schon die letzte Nachricht ist —
+  // liegt sie noch weiter oben, holt "load older" sie herein und die Linie
+  // erscheint dann. Kein Treffer → keine Linie (konservativ).
+  const boundaryId = readBoundaryRef.current.eventId;
+  let firstUnreadIndex = -1;
+  if (boundaryId) {
+    const bi = events.findIndex((e) => e.getId() === boundaryId);
+    if (bi !== -1 && bi < events.length - 1) firstUnreadIndex = bi + 1;
+  }
+  let dividerPlaced = false;
 
   // Edits (m.replace): Ziel-Event → jüngstes Replacement. Die Replacement-
   // Events selbst werden nicht gerendert, das Ziel zeigt den neuen Inhalt.
@@ -129,7 +152,7 @@ export function MessageLog({ client, room, settings, onUserClick, onReply }: Pro
       <button className="linkbtn loadolder" onClick={loadOlder} disabled={loadingOlder}>
         {loadingOlder ? "loading …" : "— load older messages —"}
       </button>
-      {events.map((ev) => {
+      {events.map((ev, idx) => {
         // Replacement-Events selbst überspringen — ihr Inhalt erscheint im Ziel
         const evRel = ev.getContent()["m.relates_to"] as { rel_type?: string } | undefined;
         if (evRel?.rel_type === RelationType.Replace) return null;
@@ -146,8 +169,17 @@ export function MessageLog({ client, room, settings, onUserClick, onReply }: Pro
         const id = ev.getId();
         const reactable = id && ["msg", "action", "notice"].includes(line.className.split(" ")[0]);
         const perKey = id ? reactions.get(id) : undefined;
+        // Trennlinie vor die erste sichtbare neue Nachricht setzen (einmal).
+        const showDivider = !dividerPlaced && firstUnreadIndex >= 0 && idx >= firstUnreadIndex;
+        if (showDivider) dividerPlaced = true;
         return (
-          <div key={key} className={`line ${line.className}`}>
+          <Fragment key={key}>
+            {showDivider && (
+              <div className="unreadline">
+                <span>new messages</span>
+              </div>
+            )}
+            <div className={`line ${line.className}`}>
             <span className="ts">{formatTime(ev.getTs())}</span> {line.body}
             {replacement && <span className="dim"> (edited)</span>}
             {reactable && (
@@ -202,7 +234,8 @@ export function MessageLog({ client, room, settings, onUserClick, onReply }: Pro
                   ))}
               </>
             )}
-          </div>
+            </div>
+          </Fragment>
         );
       })}
       {lightbox !== null && (
