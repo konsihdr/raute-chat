@@ -150,7 +150,19 @@ export function RoomList({
       ? (a: Room, b: Room) => roomLabel(a).localeCompare(roomLabel(b))
       : (a: Room, b: Room) => b.getLastActiveTimestamp() - a.getLastActiveTimestamp();
 
-  const visibleKeys = sections.filter((s) => s.rooms.length > 0 || s.space).map((s) => s.key);
+  // Spaces bleiben in JEDEM Modus erreichbar: in der Space-Gruppierung sind
+  // sie schon die Sektionen; sonst zeigen wir unten einen eigenen
+  // "spaces"-Block zum Durchstöbern ([…] öffnet den Space-Browser).
+  const SPACE_BROWSE_KEY = "::spaces";
+  const joinedSpaces = joined
+    .filter((r) => r.isSpaceRoom())
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const showSpaceBrowse = grouping !== "spaces" && joinedSpaces.length > 0;
+
+  const visibleKeys = [
+    ...sections.filter((s) => s.rooms.length > 0 || s.space).map((s) => s.key),
+    ...(showSpaceBrowse ? [SPACE_BROWSE_KEY] : []),
+  ];
   const allCollapsed = visibleKeys.length > 0 && visibleKeys.every((k) => collapsed.has(k));
   const toggleAll = () => {
     const next = allCollapsed ? new Set<string>() : new Set(visibleKeys);
@@ -176,6 +188,7 @@ export function RoomList({
         </button>
       </div>
 
+      <div className="roomlist-scroll">
       {sections.map((section) => {
         if (section.rooms.length === 0 && !section.space) return null;
         const isCollapsed = collapsed.has(section.key);
@@ -219,6 +232,28 @@ export function RoomList({
         );
       })}
 
+      {showSpaceBrowse && (
+        <div>
+          <div className="roomlist-headerrow">
+            <button className="roomlist-header linkbtn" onClick={() => toggleSection(SPACE_BROWSE_KEY)}>
+              {collapsed.has(SPACE_BROWSE_KEY) ? "+" : "−"} spaces ({joinedSpaces.length})
+            </button>
+          </div>
+          {!collapsed.has(SPACE_BROWSE_KEY) &&
+            joinedSpaces.map((space) => (
+              <button
+                key={space.roomId}
+                className="roomitem spacebrowse"
+                onClick={() => onBrowseSpace(space)}
+                title="browse this space"
+              >
+                <span className="roomitem-name">{space.name}</span>
+                <span className="dim browsehint">[…]</span>
+              </button>
+            ))}
+        </div>
+      )}
+
       {invites.length > 0 && (
         <div>
           <div className="roomlist-header">invites</div>
@@ -235,6 +270,7 @@ export function RoomList({
           ))}
         </div>
       )}
+      </div>
     </nav>
   );
 }
