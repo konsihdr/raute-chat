@@ -219,6 +219,10 @@ function AppearanceTab({ settings, onChange }: { settings: Settings; onChange: (
         />
         <span className="dim">off = keine {"-->"} joined / {"<--"} left Zeilen</span>
       </label>
+      <div className="setting-row">
+        <span className="setting-label">version</span>
+        <span>raute-chat {__APP_VERSION__}</span>
+      </div>
     </div>
   );
 }
