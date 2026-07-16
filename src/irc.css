@@ -384,6 +384,26 @@ button.roomlist-header:hover {
   color: var(--link);
 }
 
+/* "new messages"-Trennlinie: markiert beim Öffnen die letzte Leseposition */
+.unreadline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 3px 0;
+  color: var(--accent);
+  font-size: 0.9em;
+  user-select: none;
+}
+
+.unreadline::before,
+.unreadline::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--accent);
+  opacity: 0.5;
+}
+
 .inline-image {
   display: block;
   max-height: 240px;
@@ -1033,6 +1053,21 @@ button.roomlist-header:hover {
 .infovalue {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* Netzwerk-Auswahl (Issue #4): manuelle Zuordnung im Rauminfo-Overlay */
+.net-select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  font: inherit;
+  padding: 1px 4px;
+  cursor: pointer;
+}
+
+.net-select:focus {
+  border-color: var(--accent);
+  outline: none;
 }
 
 @media (max-width: 700px) {

@@ -631,6 +631,8 @@ export default function App() {
           client={client}
           rooms={rooms}
           selectedRoomId={selectedRoomId}
+          grouping={settings.roomGrouping}
+          onGroupingChange={(roomGrouping) => updateSettings({ ...settings, roomGrouping })}
           onSelect={(roomId) => {
             setSelectedRoomId(roomId);
             setSidebarOpen(false);
@@ -730,7 +732,7 @@ export default function App() {
         </section>
       </div>
       {showRoomInfo && selectedRoom && (
-        <RoomInfo client={client} room={selectedRoom} onClose={() => setShowRoomInfo(false)} />
+        <RoomInfo client={client} room={selectedRoom} onChange={bump} onClose={() => setShowRoomInfo(false)} />
       )}
       {userInfo && (
         <UserInfo
