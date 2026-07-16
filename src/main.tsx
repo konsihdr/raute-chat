@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./irc.css";
 
-// iOS-Tastatur: die WKWebView verkleinert nur den Visual Viewport, nicht
+// iOS-Tastatur: mobile Safari verkleinert nur den Visual Viewport, nicht
 // das Layout — ohne Kopplung schiebt sich die Seite beim Fokussieren der
 // Eingabezeile aus dem Bildschirm. Höhe daher an den Visual Viewport
 // binden und Scroll-Versatz sofort zurücksetzen.
@@ -22,13 +22,8 @@ if (vv) {
   apply();
 }
 
-// PWA: Service Worker nur im Browser registrieren — in den Tauri-Apps
-// (WKWebView, eigenes Caching überflüssig) und im Dev-Modus nicht.
-if (
-  "serviceWorker" in navigator &&
-  !("__TAURI_INTERNALS__" in window) &&
-  import.meta.env.PROD
-) {
+// PWA: Service Worker nur im PROD-Build registrieren, nicht im Dev-Modus.
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   });

@@ -8,8 +8,7 @@ Kernidee: **vorkonfigurierte Verteilung**. Der Build ist eine statische
 Web-App, die ihre Konfiguration zur Laufzeit aus einer `config.json` liest.
 Damit lässt sich derselbe Build für einen bestimmten Server *und* einen
 bestimmten Nutzer (inkl. Auto-Login) verteilen — per Ordner, Webserver oder
-One-Click-Installer. Die JavaScript-Basis (Vite + React + matrix-js-sdk)
-hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
+One-Click-Installer. Die JavaScript-Basis: Vite + React + matrix-js-sdk.
 
 ## Dokumentation
 
@@ -17,9 +16,9 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
   Slash-Kommandos, E2EE/Verifikation Schritt für Schritt, Mute,
   Themes, iPhone-Bedienung
 - **[Betrieb](docs/betrieb.md)** — bauen & verteilen: Web-Build,
-  `config.json`/Installer, macOS- und iOS-App inkl. aller Stolperfallen
+  `config.json`/Installer, Deployment
 - **[Architektur](docs/architektur.md)** — für Entwickler: Module,
-  Render-Modell, E2EE-/Medien-Pipeline, Tauri-Anpassungen
+  Render-Modell, E2EE-/Medien-Pipeline
 
 ## Features (Stand jetzt)
 
@@ -70,8 +69,6 @@ hält den Weg zu nativen Apps offen (Tauri/Electron als Wrapper).
     (gegen Bridge-Spam)
   - *notifications*: Desktop-Benachrichtigungen nach den eigenen
     Matrix-Push-Regeln (Mentions, DMs); ein Klick springt in den Raum
-    (Mac-App: Fokus-Heuristik — bekommt die App binnen 15 s nach einer
-    Meldung den Fokus, wird der zuletzt gemeldete Raum ausgewählt)
   - *sessions*: Geräteliste mit Verifikationsstatus (✔/✘), Verifikation
     direkt anstoßen, Session umbenennen, Key-Backup-Status + Restore
 - **Nickliste** (`/names` oder Klick auf die `[Mitgliederzahl]` in der
@@ -153,29 +150,19 @@ Zwei Stufen, beide brauchen serverseitig Vorbereitung:
 - [x] Mitgliederliste (`/names`, IRC-Nickliste mit @/+), Rauminfo (`/info`)
 - [ ] Suche
 - [ ] 1:1-Voice (Legacy-VoIP + coturn), dann Element-Call-Widget (s. Plan)
-- [x] macOS-App via Tauri (s. unten); Windows/Linux später
-- [x] iOS-App via Tauri (s. unten): Mobile-Layout mit Raumlisten-Drawer,
-      Deploy aufs eigene iPhone per devicectl
 - [x] Web-App als PWA (app.raute.chat): installierbar mit Manifest +
       App-Icon, Standalone-Modus, konservativer Service Worker
       (network-first für index/config, cache-first für gehashte Assets)
-- [ ] Android-App via Tauri (`tauri android init/build` — Codebasis und
-      Icons liegen bereit; fehlt: Android SDK + NDK + Rust-Targets,
-      am einfachsten über Android Studio, dann ANDROID_HOME setzen)
 
-**Fokus seit 2026-07-10: die Web-App (app.raute.chat).** iOS/TestFlight
-und APNs-Push sind pausiert (Stand: App-Seite komplett, Sygnal-Setup
-in server/sygnal/, Sandbox-Schalter VITE_PUSH_SANDBOX). Nächste
-Web-Ausbaustufen:
+**Dieses Projekt ist eine reine Web-App (app.raute.chat).** Nächste
+Ausbaustufen:
 
 - [ ] Suche (Räume + Nachrichten)
 - [ ] Threads & Nachrichten bearbeiten (senden)
-- [ ] WebPush im Browser (Sygnal-WebPush-Pushkin + Service Worker —
-      Benachrichtigungen auch bei geschlossenem Tab)
+- [ ] WebPush im Browser (Service Worker — Benachrichtigungen auch bei
+      geschlossenem Tab)
 - [ ] Server-Thumbnails & Upload-Verkleinerung
 - [ ] 1:1-Voice (coturn), dann Element-Call-Widget
-- [x] Desktop-Benachrichtigungen in der Mac-App (Tauri-Notification-Plugin —
-      die Web-Notification-API gibt es in der WKWebView nicht)
 
 ## Entwicklung
 
@@ -199,63 +186,13 @@ git clone https://git.hoerder.cloud/HDR/raute-chat.git && cd raute-chat
 Details (Bind-Adressen, Ports, Update-Ablauf, PWA-Hinweis):
 [`docs/betrieb.md`](docs/betrieb.md).
 
-## macOS-App (Tauri)
+## Mobile
 
-Der Client läuft auch als native Mac-App: [Tauri](https://tauri.app) packt
-den Web-Build in eine WKWebView — die App ist ~15 MB statt ~200 MB
-(Electron), E2EE (Rust-Crypto-WASM), IndexedDB und localStorage
-funktionieren darin unverändert.
-
-```sh
-npm run tauri dev     # Desktop-App gegen den Vite-Dev-Server
-npm run tauri build   # Release-Build:
-                      #   src-tauri/target/release/bundle/macos/Raute\ Chat.app
-                      #   src-tauri/target/release/bundle/dmg/Raute\ Chat_*.dmg
-```
-
-Voraussetzungen: Rust-Toolchain (`rustup default stable`) und Xcode
-(Command Line Tools). Eine `config.json` im `dist/`-Ordner vor dem
-`tauri build` wird mit in die App gebacken (Vorkonfiguration wie gehabt).
-
-Details in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json);
-`dragDropEnabled: false` ist Absicht, sonst fängt Tauri Datei-Drops nativ
-ab und der Drag&Drop-Upload im Client bekommt keine Events.
-Benachrichtigungen laufen in der App über das Tauri-Notification-Plugin
-(`src/notify.ts` abstrahiert Web-API ↔ Tauri); die macOS-Berechtigung
-wird beim Aktivieren in `/settings` abgefragt.
-
-## iOS-App (Tauri)
-
-Gleiche Codebasis, gleiches Prinzip: WKWebView, E2EE-WASM läuft. Auf
-schmalen Screens (≤ 700px, gilt auch für schmale Desktop-Fenster) wird
-die Raumliste zum Drawer — Toggle über den `[#]`-Button in der
-Statusleiste, Safe-Areas für Dynamic Island und Home-Indicator sind
-berücksichtigt.
-
-```sh
-npx tauri ios build --export-method debugging   # baut die IPA
-xcrun devicectl list devices                    # Geräte-ID des iPhones
-xcrun devicectl device install app --device <ID> \
-  src-tauri/gen/apple/build/"arm64/Raute Chat.ipa"
-```
-
-Stolperfallen:
-
-- **Team-ID**: In `bundle.iOS.developmentTeam` gehört die Team-ID aus
-  dem **OU-Feld** des Entwicklerzertifikats (hier `SBHCCJY972`), *nicht*
-  die Kennung in Klammern im Zertifikatsnamen. Mit falscher ID meldet
-  Xcode "No Account for Team …".
-- **Kein roher `xcodebuild`**: Die "Build Rust Code"-Phase redet per
-  WebSocket mit dem Tauri-CLI-Elternprozess — immer über
-  `npx tauri ios build` (bzw. `ios dev`) bauen, sonst
-  "Connection refused".
-- **`ENABLE_USER_SCRIPT_SANDBOXING` muss `NO` bleiben**: Xcodes
-  "Update to recommended settings" schaltet es ein, danach scheitert
-  die Rust-Phase mit "Operation not permitted" beim Lesen der
-  project.pbxproj.
-- Fürs Gerät braucht es eine einmal in Xcode angemeldete Apple-ID
-  (Provisioning-Profil entsteht automatisch) und auf dem iPhone den
-  Entwicklermodus.
+Die Web-App ist responsiv: auf schmalen Screens (≤ 700px, gilt auch für
+schmale Desktop-Fenster) wird die Raumliste zum Drawer — Toggle über den
+`[#]`-Button in der Statusleiste; Safe-Areas für Dynamic Island und
+Home-Indicator sind berücksichtigt. Als PWA lässt sie sich auf dem
+iPhone-Homescreen installieren (Teilen → „Zum Home-Bildschirm").
 
 ## Vorkonfiguration (`config.json`)
 

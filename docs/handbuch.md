@@ -163,8 +163,7 @@ In Element gemutete Räume erscheinen auch hier als gemutet.
   Join/Leave-Zeilen an/aus (gegen Bridge-Spam)
 - **notifications**: Desktop-Benachrichtigungen nach den eigenen
   Matrix-Push-Regeln (Mentions, DMs, …). Ein Klick auf die Meldung
-  springt in den betreffenden Raum (in der Mac-App über eine
-  Fokus-Heuristik: der zuletzt gemeldete Raum wird gewählt).
+  springt in den betreffenden Raum.
 - **sessions**: Geräteliste mit Verifikationsstatus, Key-Backup-Status
 
 Einstellungen gelten **pro Gerät** (localStorage) — Mac dunkel,
@@ -179,6 +178,5 @@ iPhone hell ist also kein Problem.
 - Statusleiste und Eingabezeile respektieren Dynamic Island und
   Home-Indicator; die Tastatur schiebt das Layout zusammen, statt es
   zu verschieben.
-- **Ohne bezahlten Apple-Developer-Account**: keine Push-Benachrichtigungen
-  im Hintergrund (Apple-Beschränkung), und die App muss alle 7 Tage neu
-  installiert werden — siehe [betrieb.md](betrieb.md).
+- Als PWA installierbar (Teilen → „Zum Home-Bildschirm") — eigenes
+  Icon, Standalone-Modus ohne Browser-Leiste.
