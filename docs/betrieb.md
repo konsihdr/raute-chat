@@ -46,67 +46,6 @@ hosten (`chmod 600` setzt der Installer automatisch).
 python3 -m http.server -d ~/raute-chat-app 8080
 ```
 
-## macOS-App (Tauri)
-
-Voraussetzungen: Rust (`rustup default stable`), Xcode.
-
-```sh
-npm run tauri dev     # Desktop-App gegen den Vite-Dev-Server
-npm run tauri build   # Release:
-                      #   src-tauri/target/release/bundle/macos/Raute\ Chat.app
-                      #   src-tauri/target/release/bundle/dmg/Raute\ Chat_*.dmg
-```
-
-- Eine `config.json` in `dist/` **vor** dem `tauri build` wird in die
-  App eingebacken.
-- Die DMG ist ad-hoc-signiert: auf fremden Macs einmal
-  Rechtsklick → Öffnen.
-- `dragDropEnabled: false` in `src-tauri/tauri.conf.json` ist Absicht —
-  sonst fängt Tauri Datei-Drops nativ ab und der Upload im Client
-  bekommt keine Events.
-- Benachrichtigungen laufen über das Tauri-Notification-Plugin
-  (die WKWebView hat keine Web-Notification-API).
-
-## iOS-App (Tauri)
-
-Voraussetzungen: Xcode mit iOS-SDK, CocoaPods, Rust-Targets
-(`rustup target add aarch64-apple-ios aarch64-apple-ios-sim`), eine in
-Xcode angemeldete Apple-ID (Provisioning-Profil entsteht automatisch),
-iPhone mit aktiviertem Entwicklermodus.
-
-```sh
-npx tauri ios build --export-method debugging   # baut die signierte IPA
-xcrun devicectl list devices                    # Geräte-ID ermitteln
-xcrun devicectl device install app --device <ID> \
-  src-tauri/gen/apple/build/"arm64/Raute Chat.ipa"
-xcrun devicectl device process launch --device <ID> chat.raute.app
-```
-
-### Stolperfallen (alle selbst erlebt)
-
-- **Team-ID**: In `bundle.iOS.developmentTeam` (tauri.conf.json) gehört
-  die Team-ID aus dem **OU-Feld** des Entwicklerzertifikats
-  (`security find-identity -v -p codesigning`, dann das Zertifikat
-  ansehen) — **nicht** die Kennung in Klammern im Zertifikatsnamen.
-  Falsche ID → „No Account for Team …".
-- **Kein roher `xcodebuild`**: Die „Build Rust Code"-Phase spricht per
-  WebSocket mit dem Tauri-CLI-Elternprozess. Immer `npx tauri ios build`
-  bzw. `ios dev` verwenden, sonst „Connection refused".
-- **`ENABLE_USER_SCRIPT_SANDBOXING` muss `NO` bleiben** (project.pbxproj).
-  Xcodes „Update to recommended settings" schaltet es ein → die
-  Rust-Phase scheitert mit „Operation not permitted".
-- **Gerät gesperrt**: `devicectl … launch` schlägt fehl, solange das
-  iPhone gesperrt ist — App einfach am Gerät öffnen.
-- **Freier Apple-Account (Personal Team)**: Provisioning-Profile gelten
-  **7 Tage**, danach startet die App nicht mehr → neu bauen und
-  installieren (die zwei Kommandos oben). Außerdem kein APNs → keine
-  Push-Benachrichtigungen. Beides löst das bezahlte Apple Developer
-  Program (99 €/Jahr); der Push-Plan (APNs + Sygnal) ist vorbereitet.
-- **Scroll-Lock**: `src-tauri/gen/apple/Sources/app/main.mm` legt die
-  native WKWebView-Scrollview still — sonst lässt sich das Fenster bei
-  offener Tastatur aus dem Bild ziehen. Bei einem `tauri ios init`
-  von Grund auf ginge diese Änderung verloren (Datei ist committet).
-
 ## Server-Deployment (Docker + NetBird)
 
 Website, Docs und Web-App laufen als Docker-Container
@@ -156,7 +95,7 @@ Die Web-App ist eine **PWA**: über HTTPS ausgeliefert ist sie am Handy
 Icon, Standalone-Fenster. Der Service Worker (`public/sw.js`) cached
 bewusst konservativ: `index.html`/`config.json` network-first (Updates
 kommen sofort an), nur die content-gehashten `/assets/` cache-first.
-In den Tauri-Apps wird er gar nicht erst registriert. Fürs Installieren
+Fürs Installieren
 der PWA aus dem NetBird-Netz heraus gilt: HTTP ohne TLS reicht Browsern
 dafür nicht — entweder später hinter einen TLS-Reverse-Proxy hängen oder
 die App im Browser nutzen.
@@ -203,9 +142,7 @@ das `vite build` bei jedem Build mit der aktuellen `package.json`-
 Version neu schreibt — Mechanismus: `src/update.ts`, gepollt beim
 Start, danach alle 20 Minuten und beim Zurückkehren in den Tab). Sinnvoll,
 weil Chat-Sitzungen oft tagelang offen bleiben, ohne dass ein `git pull`
-auf dem Server bemerkt würde. Nur im Web-Build aktiv — die Tauri-Apps
-haben ohnehin keinen Auto-Updater (s.u.), ein Reload dort würde keine
-neue Version holen.
+auf dem Server bemerkt würde.
 
 ## Updates einspielen
 
@@ -216,6 +153,3 @@ Der Client hat keinen Auto-Updater. Nach Änderungen:
   Erreichbarkeit. Nutzer mit offener Sitzung sehen den Update-Hinweis
   oben binnen 20 Minuten.
 - **Web manuell**: `npm run build`, `dist/` neu ausliefern (config.json bleibt).
-- **Mac**: `npx tauri build`, App ersetzen/neu starten (Session bleibt —
-  Token und Crypto-Store liegen im WebKit-Datencontainer der App).
-- **iPhone**: IPA bauen + `devicectl … install` (Session bleibt ebenfalls).

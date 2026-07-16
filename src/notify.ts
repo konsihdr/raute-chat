@@ -1,25 +1,15 @@
-import {
-  isPermissionGranted,
-  requestPermission as tauriRequestPermission,
-  sendNotification,
-} from "@tauri-apps/plugin-notification";
-
 /**
- * Desktop-Benachrichtigungen, vereinheitlicht für Browser (Web-Notification-
- * API) und die Tauri-Mac-App: die WKWebView hat keine Notification-API,
- * dort übernimmt das Tauri-Notification-Plugin.
+ * Desktop-Benachrichtigungen über die Web-Notification-API des Browsers.
  */
 
-const isTauri = "__TAURI_INTERNALS__" in window;
 const hasWebApi = typeof Notification !== "undefined";
 
-export const isTauriApp = isTauri;
-export const notificationsSupported = isTauri || hasWebApi;
+export const notificationsSupported = hasWebApi;
 
 export type NotifyPermission = "granted" | "denied" | "default" | "unsupported";
 
 // Synchron abfragbarer Cache — der Timeline-Handler kann nicht bei jedem
-// Event auf die asynchrone Tauri-Permission-Abfrage warten.
+// Event auf die asynchrone Permission-Abfrage warten.
 let granted = false;
 
 export function notifyAllowed(): boolean {
@@ -27,19 +17,13 @@ export function notifyAllowed(): boolean {
 }
 
 export async function getNotifyPermission(): Promise<NotifyPermission> {
-  let p: NotifyPermission;
-  if (isTauri) p = (await isPermissionGranted()) ? "granted" : "default";
-  else if (hasWebApi) p = Notification.permission;
-  else p = "unsupported";
+  const p: NotifyPermission = hasWebApi ? Notification.permission : "unsupported";
   granted = p === "granted";
   return p;
 }
 
 export async function requestNotifyPermission(): Promise<NotifyPermission> {
-  let p: NotifyPermission;
-  if (isTauri) p = (await tauriRequestPermission()) as NotifyPermission;
-  else if (hasWebApi) p = await Notification.requestPermission();
-  else p = "unsupported";
+  const p: NotifyPermission = hasWebApi ? await Notification.requestPermission() : "unsupported";
   granted = p === "granted";
   return p;
 }
@@ -53,12 +37,6 @@ export function showNotification(
   opts?: { tag?: string; onClick?: () => void },
 ): void {
   if (!granted) return;
-  if (isTauri) {
-    // Das Plugin kennt (Desktop, Stand v2) keine Klick-Callbacks — ein
-    // Klick holt nur die App nach vorn, springt aber nicht in den Raum.
-    sendNotification({ title, body });
-    return;
-  }
   const n = new Notification(title, { body, tag: opts?.tag });
   if (opts?.onClick) {
     n.onclick = () => {

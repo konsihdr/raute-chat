@@ -751,7 +751,7 @@ button.roomlist-header:hover {
   max-width: 400px;
 }
 
-/* --- Mobile (iOS-App / schmale Fenster): Sidebar als Drawer --- */
+/* --- Mobile (schmale Fenster / Handy-Browser): Sidebar als Drawer --- */
 
 .menubtn {
   display: none;

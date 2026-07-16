@@ -1,5 +1,3 @@
-import { isTauriApp } from "./notify";
-
 const CHECK_INTERVAL_MS = 20 * 60 * 1000;
 
 /**
@@ -7,13 +5,9 @@ const CHECK_INTERVAL_MS = 20 * 60 * 1000;
  * die einkompilierte __APP_VERSION__ und ruft onUpdate() auf, sobald der
  * Server eine neuere Version ausliefert — die Chat-Session bleibt oft
  * tagelang offen, ohne Hinweis würde ein neuer Build sonst nie bemerkt.
- *
- * Nur im Web-Build relevant: Tauri-Apps laden ihr eigenes gebündeltes
- * dist/, ein Reload würde dort keine neue Version holen (kein Auto-Updater,
- * siehe README) — Updates kommen dort über einen neuen App-Build.
  */
 export function watchForUpdates(onUpdate: (version: string) => void): () => void {
-  if (isTauriApp || !import.meta.env.PROD) return () => {};
+  if (!import.meta.env.PROD) return () => {};
 
   const check = async () => {
     try {

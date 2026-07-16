@@ -17,8 +17,7 @@ import {
   setRoomMuted,
   type Session,
 } from "./matrix";
-import { isTauriApp, notifyAllowed, showNotification } from "./notify";
-import { initMobilePush } from "./push";
+import { notifyAllowed, showNotification } from "./notify";
 import { watchForUpdates } from "./update";
 import { roomNetwork } from "./network";
 import { roomLabel } from "./format";
@@ -151,12 +150,6 @@ export default function App() {
           tag: room.roomId,
           onClick: () => setSelectedRoomId(room.roomId),
         });
-        // Tauri kennt (Desktop) keine Klick-Callbacks — dort merken wir uns
-        // den Raum und springen hin, wenn die App gleich darauf den Fokus
-        // bekommt (macOS aktiviert die App beim Klick auf die Meldung).
-        if (isTauriApp) {
-          lastNotificationRef.current = { roomId: room.roomId, ts: Date.now() };
-        }
       });
       c.on(RoomEvent.Name, bump);
       c.on(RoomEvent.Receipt, bump);
@@ -195,8 +188,6 @@ export default function App() {
         } catch (e) {
           setFlash(`sync start failed: ${errorMessage(e)}`);
         }
-        // iOS: APNs-Token holen und als Pusher registrieren (no-op sonst)
-        void initMobilePush(c);
         // Nicht auf PREPARED warten: mit Sync-Cache stehen die Räume sofort,
         // ohne Cache füllt sich die Liste sichtbar im Hintergrund — besser
         // als ein minutenlanger "connecting"-Screen auf dem iPhone.
@@ -285,22 +276,6 @@ export default function App() {
   }, [flash]);
 
   useEffect(() => watchForUpdates(setUpdateVersion), []);
-
-  // Zuletzt benachrichtigter Raum: bekommt die App kurz nach einer
-  // Benachrichtigung den Fokus, war das sehr wahrscheinlich der Klick
-  // darauf → in den Raum springen (Tauri hat keine Klick-Callbacks).
-  const lastNotificationRef = useRef<{ roomId: string; ts: number } | null>(null);
-  useEffect(() => {
-    const onFocus = () => {
-      const n = lastNotificationRef.current;
-      if (n && Date.now() - n.ts < 15000) {
-        setSelectedRoomId(n.roomId);
-      }
-      lastNotificationRef.current = null;
-    };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, []);
 
   // Seitenleisten per Drag anpassen; Breiten leben als CSS-Variablen
   // (kein Re-Render beim Ziehen) und werden in localStorage gemerkt.

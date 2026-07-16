@@ -33,7 +33,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
-  // Relative Pfade, damit der Build aus jedem Unterordner heraus
-  // (file://, Unterverzeichnis eines Webservers, Electron/Tauri) funktioniert.
+  // Relative Pfade, damit der Build auch aus einem Unterverzeichnis eines
+  // Webservers heraus funktioniert.
   base: "./",
 });

@@ -12,10 +12,6 @@ aus dem Client und stößt bei SDK-Events nur ein Re-Render an
 (`bump()` → Tick-State). Das macht fast alle Features zu reinen
 Render-Funktionen über SDK-Daten.
 
-Die nativen Apps (macOS, iOS) sind Tauri-v2-Hüllen um denselben
-Web-Build: WKWebView, dieselbe `dist/`, kein plattformspezifischer
-App-Code außer den unten genannten Stellen.
-
 ## Module (src/)
 
 | Datei         | Zuständigkeit |
@@ -25,7 +21,7 @@ App-Code außer den unten genannten Stellen.
 | `matrix.ts`   | Session (localStorage), Passwort-Login, `resolveLogin` (user:server → Homeserver via `.well-known`), Mute-Push-Rules, `errorMessage` |
 | `config.ts`   | `config.json` zur Laufzeit laden (Vorkonfiguration/Verteilung) |
 | `settings.ts` | Client-Einstellungen (localStorage): Theme, Schriftgröße, Inline-Bilder, Membership-Zeilen, Notifications |
-| `notify.ts`   | Benachrichtigungs-Abstraktion: Web-Notification-API (Browser) ↔ Tauri-Notification-Plugin (WKWebView hat keine Web-API); synchroner Permission-Cache für den Timeline-Handler |
+| `notify.ts`   | Desktop-Benachrichtigungen über die Web-Notification-API; synchroner Permission-Cache für den Timeline-Handler |
 | `network.ts`  | Herkunft eines Raums: `m.bridge`-State (MSC2346) → Ghost-/Bot-Mitglieder-Heuristik → fremde Room-ID-Domain; gecacht pro Raum |
 | `media.ts`    | Medien: authentifizierte Endpoints (fetch mit Token → Blob-URL, gecacht), E2EE-Anhänge (matrix-encrypt-attachment) in beide Richtungen, Upload |
 | `format.ts`   | `roomLabel` (IRC-Namen), `nickColor` (Hash → `var(--nick-N)`, Theme entscheidet den Farbwert), `formatTime` |
@@ -65,25 +61,9 @@ App-Code außer den unten genannten Stellen.
 - **Mute**: Override-Push-Rule mit Raum-ID und leeren Actions (wie
   Element) — serverseitig, wirkt auf allen Clients.
 
-## Tauri (src-tauri/)
-
-- `tauri.conf.json`: Fenster (dragDropEnabled: false!), Bundle-Identifier
-  `chat.raute.app`, `bundle.iOS.developmentTeam`.
-- `src/lib.rs`: registriert `tauri_plugin_notification` (+ Log im Debug).
-- `gen/apple/`: generiertes Xcode-Projekt (committet). Handangepasst:
-  - `Sources/app/main.mm`: legt die WKWebView-Scrollview still
-    (Tastatur-Scroll-Bug) — Änderung überlebt `tauri ios build`,
-    würde aber von einem erneuten `tauri ios init` überschrieben.
-  - `project.pbxproj`: `ENABLE_USER_SCRIPT_SANDBOXING = NO` (Pflicht).
-- Desktop-Benachrichtigungen: `notification:default` in
-  `capabilities/default.json`.
-
 ## Konventionen
 
 - Kommunikation, Kommentare und Commit-Messages auf Deutsch;
   ausführliche Commit-Beschreibungen.
-- Feature-Arbeit: bauen → auf Mac **und** iPhone deployen → committen
-  (Kommandos in [betrieb.md](betrieb.md)).
-- `.claude/skills/verify/SKILL.md` beschreibt, wie man den laufenden
-  Client baut/startet und UI-Zustände über den macOS-Accessibility-Baum
-  verifiziert (Screenshots sind auf dieser Maschine nicht möglich).
+- Feature-Arbeit: bauen (`npm run build` bzw. `docker build`) → testen →
+  committen (Kommandos in [betrieb.md](betrieb.md)).
