@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ClientEvent, EventType, MatrixEventEvent, MsgType, RoomEvent, RoomMemberEvent, type MatrixClient, type Room } from "matrix-js-sdk";
+import { ClientEvent, EventType, MatrixEventEvent, MsgType, RoomEvent, RoomMemberEvent, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
 import { CryptoEvent, type VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js";
 import { loadConfig, type AppConfig } from "./config";
 import {
@@ -134,22 +134,41 @@ export default function App() {
         }
         bump();
       });
-      c.on(RoomEvent.Timeline, (ev, room, toStartOfTimeline, _removed, data) => {
-        bump();
-        // Desktop-Benachrichtigung nach Push-Regeln (Mentions, DMs, …),
-        // aber nicht für den gerade aktiven, fokussierten Raum
-        if (!room || toStartOfTimeline || !data.liveEvent) return;
+      // Desktop-Benachrichtigung nach Push-Regeln (Mentions, DMs, …), aber
+      // nicht für den gerade aktiven, fokussierten Raum. In verschlüsselten
+      // Räumen ist das Event beim Timeline-Ereignis noch Ciphertext — dort
+      // erst NACH der Entschlüsselung bewerten (Decrypted-Handler unten),
+      // sonst sieht getPushActionsForEvent nur Ciphertext und es kommt nie
+      // eine Benachrichtigung an. Dedup über die Event-ID, weil Timeline und
+      // Decrypted für dasselbe Event feuern können.
+      const notified = new Set<string>();
+      const maybeNotify = (ev: MatrixEvent, room: Room | null | undefined) => {
+        if (!room) return;
         const s = settingsRef.current;
         if (!s.desktopNotifications || !notifyAllowed()) return;
         if (ev.getSender() === c.getUserId()) return;
-        if (!c.getPushActionsForEvent(ev)?.notify) return;
+        const id = ev.getId();
+        if (!id || notified.has(id)) return;
+        if (!c.getPushActionsForEvent(ev, true)?.notify) return;
         if (room.roomId === selectedRoomIdRef.current && document.hasFocus()) return;
+        // Alt-Events (Backfill/Scrollback/initialer Sync, verspätet
+        // entschlüsselt) nicht nachträglich melden.
+        if (Date.now() - ev.getTs() > 60_000) return;
+        notified.add(id);
         const nick = room.getMember(ev.getSender() ?? "")?.name ?? ev.getSender() ?? "?";
         const body = typeof ev.getContent().body === "string" ? String(ev.getContent().body) : "new message";
         showNotification(roomLabel(room), `<${nick}> ${body}`, {
           tag: room.roomId,
           onClick: () => setSelectedRoomId(room.roomId),
         });
+      };
+      c.on(RoomEvent.Timeline, (ev, room, toStartOfTimeline, _removed, data) => {
+        bump();
+        if (toStartOfTimeline || !data.liveEvent) return;
+        // Verschlüsseltes, noch nicht entschlüsseltes Event: der
+        // Decrypted-Handler übernimmt die Benachrichtigung mit dem Klartext.
+        if (ev.isEncrypted() && !ev.getClearContent()) return;
+        maybeNotify(ev, room);
       });
       c.on(RoomEvent.Name, bump);
       c.on(RoomEvent.Receipt, bump);
@@ -158,8 +177,13 @@ export default function App() {
       // Push-Rules (z.B. /mute von einem anderen Gerät) kommen per Sync
       c.on(ClientEvent.AccountData, bump);
       c.on(RoomMemberEvent.Typing, bump);
-      // Nachträglich entschlüsselte Events neu rendern
-      c.on(MatrixEventEvent.Decrypted, bump);
+      // Nachträglich entschlüsselte Events neu rendern und — jetzt mit
+      // Klartext — auf Benachrichtigung prüfen (E2EE-Räume).
+      c.on(MatrixEventEvent.Decrypted, (ev) => {
+        bump();
+        if (ev.isDecryptionFailure()) return;
+        maybeNotify(ev, c.getRoom(ev.getRoomId() ?? ""));
+      });
       c.on(CryptoEvent.VerificationRequestReceived, (req) => setVerification(req));
       // Nach der Verifikation gossippt das andere Gerät den Backup-Schlüssel —
       // sobald er da ist, die Nachrichtenhistorie aus dem Key-Backup holen.
