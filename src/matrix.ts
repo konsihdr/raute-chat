@@ -190,13 +190,20 @@ export async function createMatrixClient(session: Session): Promise<sdk.MatrixCl
 }
 
 /**
- * Stummschalten à la Element: eine Override-Push-Rule mit der Raum-ID als
- * rule_id und leeren Actions. Der Server zählt dann keine Notifications
- * mehr für den Raum — Badges und Desktop-Benachrichtigungen verstummen.
+ * Stummschalten à la Element/FluffyChat: eine Override-Push-Rule mit der
+ * Raum-ID als rule_id und der Action `dont_notify`. Serverseitig, gilt also
+ * auf allen Geräten — Badges und Benachrichtigungen verstummen überall.
+ *
+ * Erkennung bewusst tolerant: jede aktivierte Override-Regel für den Raum,
+ * deren Actions KEIN `notify` enthalten (also `dont_notify` ODER — wie in
+ * unserer alten Version — leere Actions), zählt als stumm. So sehen wir auch
+ * Stummschaltungen, die Element oder FluffyChat gesetzt haben (und umgekehrt:
+ * mit `dont_notify` erkennen die jetzt unsere).
  */
 export function isRoomMuted(client: sdk.MatrixClient, roomId: string): boolean {
   const rule = client.pushRules?.global?.override?.find((r) => r.rule_id === roomId);
-  return !!rule && rule.enabled !== false;
+  if (!rule || rule.enabled === false) return false;
+  return !(rule.actions ?? []).includes(sdk.PushRuleActionName.Notify);
 }
 
 export async function setRoomMuted(
@@ -205,9 +212,11 @@ export async function setRoomMuted(
   muted: boolean,
 ): Promise<void> {
   if (muted) {
+    // `dont_notify` (NICHT leere Actions!) — nur diese Form erkennen Element
+    // und FluffyChat als Stummschaltung, sonst bliebe der Zustand pro Client.
     await client.addPushRule("global", sdk.PushRuleKind.Override, roomId, {
       conditions: [{ kind: sdk.ConditionKind.EventMatch, key: "room_id", pattern: roomId }],
-      actions: [],
+      actions: [sdk.PushRuleActionName.DontNotify],
     });
   } else {
     await client.deletePushRule("global", sdk.PushRuleKind.Override, roomId);
