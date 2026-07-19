@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { EventType, type MatrixClient, type Room } from "matrix-js-sdk";
 import { roomLabel } from "../format";
 import { ALL_NETWORKS, autoNetwork, getNetworkOverride, setNetworkOverride } from "../network";
@@ -45,6 +45,42 @@ export function RoomInfo({
   ];
   const topic = stateContent(room, EventType.RoomTopic).topic as string | undefined;
 
+  const [status, setStatus] = useState<string | null>(null);
+
+  // Übergeordnete Space(s): aus m.space.parent des Raums (findet auch Spaces,
+  // in denen man NICHT Mitglied ist — der einzige Weg, sie überhaupt zu
+  // entdecken) und rückwärts aus beigetretenen Spaces, die den Raum als Kind
+  // führen.
+  const parentSpaces = (() => {
+    const found = new Map<string, { id: string; name?: string; via: string[]; joined: boolean }>();
+    for (const ev of room.currentState.getStateEvents(EventType.SpaceParent)) {
+      const id = ev.getStateKey();
+      const via = ev.getContent().via as string[] | undefined;
+      if (!id || !Array.isArray(via) || via.length === 0) continue; // leerer Content = entfernt
+      const sp = client.getRoom(id);
+      found.set(id, { id, name: sp?.name, via, joined: sp?.getMyMembership() === "join" });
+    }
+    for (const sp of client.getRooms()) {
+      if (!sp.isSpaceRoom() || sp.getMyMembership() !== "join" || found.has(sp.roomId)) continue;
+      const listsRoom = sp.currentState
+        .getStateEvents(EventType.SpaceChild)
+        .some((ev) => ev.getStateKey() === room.roomId && Array.isArray(ev.getContent().via));
+      if (listsRoom) found.set(sp.roomId, { id: sp.roomId, name: sp.name, via: [], joined: true });
+    }
+    return [...found.values()];
+  })();
+
+  const joinSpace = async (id: string, via: string[]) => {
+    try {
+      setStatus(`joining ${id} …`);
+      await client.joinRoom(id, { viaServers: via });
+      setStatus("joined — open with /space");
+      onChange();
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   return (
     <div className="overlay" onClick={onClose}>
       <div className="infobox" onClick={(e) => e.stopPropagation()}>
@@ -61,6 +97,37 @@ export function RoomInfo({
             <span className="infovalue">{value}</span>
           </div>
         ))}
+        {parentSpaces.length === 0 ? (
+          <div className="inforow">
+            <span className="infolabel">space</span>
+            <span className="infovalue">—</span>
+          </div>
+        ) : (
+          parentSpaces.map((sp) => (
+            <div key={sp.id} className="inforow">
+              <span className="infolabel">space</span>
+              <span className="infovalue">
+                {sp.name ?? sp.id}
+                {sp.joined ? (
+                  <span className="dim"> — joined (/space)</span>
+                ) : (
+                  <>
+                    {" "}
+                    <button className="linkbtn" onClick={() => void joinSpace(sp.id, sp.via)}>
+                      [join]
+                    </button>
+                  </>
+                )}
+              </span>
+            </div>
+          ))
+        )}
+        {status && (
+          <div className="inforow">
+            <span className="infolabel" />
+            <span className="infovalue dim">-!- {status}</span>
+          </div>
+        )}
         <div className="inforow">
           <span className="infolabel">network</span>
           <span className="infovalue">
