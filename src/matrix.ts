@@ -228,21 +228,34 @@ export async function verifyWithRecoveryKey(
   const keyInfo = (await client.secretStorage.getKey(keyId))?.[1];
   if (!keyInfo) throw new Error("Secret-Storage-Schlüsselinfo nicht gefunden.");
 
-  // Eingabe erst als Wiederherstellungsschlüssel dekodieren; scheitert das,
-  // als Passphrase ableiten (nur wenn der Key eine Passphrase hinterlegt hat).
-  let key: Uint8Array<ArrayBuffer>;
+  // Eingabe kann ein Wiederherstellungsschlüssel ODER eine Sicherheitsphrase
+  // sein. Wir probieren BEIDE Wege und prüfen jeweils mit checkKey, welcher
+  // passt — so ist die Reihenfolge egal, und ein korrekter Recovery-Key wird
+  // nie fälschlich als (falsche) Passphrase interpretiert.
+  let key: Uint8Array<ArrayBuffer> | null = null;
+
+  // 1. Als Wiederherstellungsschlüssel (base58, Leerzeichen egal).
   try {
-    key = decodeRecoveryKey(input.trim());
+    const k = decodeRecoveryKey(input.trim());
+    if (await client.secretStorage.checkKey(k, keyInfo)) key = k;
   } catch {
-    if (!keyInfo.passphrase) throw new Error("Ungültiger Wiederherstellungsschlüssel.");
-    key = await deriveRecoveryKeyFromPassphrase(
+    // kein gültiger Recovery-Key — unten als Phrase versuchen
+  }
+
+  // 2. Als Sicherheitsphrase (nur wenn der Key eine Passphrase hinterlegt hat).
+  if (!key && keyInfo.passphrase) {
+    const k = await deriveRecoveryKeyFromPassphrase(
       input,
       keyInfo.passphrase.salt,
       keyInfo.passphrase.iterations,
     );
+    if (await client.secretStorage.checkKey(k, keyInfo)) key = k;
   }
-  if (!(await client.secretStorage.checkKey(key, keyInfo))) {
-    throw new Error("Schlüssel oder Phrase ist falsch.");
+
+  if (!key) {
+    throw new Error(
+      "Wiederherstellungsschlüssel bzw. Sicherheitsphrase passt nicht zu diesem Account.",
+    );
   }
 
   pendingSsss = { keyId, key };
