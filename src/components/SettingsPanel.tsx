@@ -313,7 +313,15 @@ function SessionsTab({
           const entries = await Promise.all(
             list.map(async (d) => {
               const st = await crypto.getDeviceVerificationStatus(me, d.device_id).catch(() => null);
-              return [d.device_id, st?.isVerified() ?? false] as const;
+              // Für die EIGENE Session zählt nur Cross-Signing: isVerified() wäre
+              // hier durch lokales Selbstvertrauen (localVerified) immer true und
+              // würde eine unverifizierte Sitzung fälschlich als ✔ zeigen.
+              const verified = st
+                ? d.device_id === myDeviceId
+                  ? st.crossSigningVerified
+                  : st.isVerified()
+                : false;
+              return [d.device_id, verified] as const;
             }),
           );
           if (!alive) return;
