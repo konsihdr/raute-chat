@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { IMyDevice, MatrixClient } from "matrix-js-sdk";
 import type { VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js";
 import { FONT_SIZES, type Settings } from "../settings";
-import { errorMessage, getSyncCacheStatus } from "../matrix";
+import { errorMessage, getSyncCacheStatus, verifyWithRecoveryKey } from "../matrix";
 import { getNotifyPermission, notificationsSupported, requestNotifyPermission } from "../notify";
 import { resolveMedia } from "../media";
 
@@ -293,6 +293,8 @@ function SessionsTab({
   const [backupVersion, setBackupVersion] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [sessionName, setSessionName] = useState("");
+  const [recoveryKey, setRecoveryKey] = useState("");
+  const [reload, setReload] = useState(0);
   const me = client.getUserId() ?? "";
   const myDeviceId = client.getDeviceId();
   const crypto = client.getCrypto();
@@ -328,7 +330,7 @@ function SessionsTab({
     return () => {
       alive = false;
     };
-  }, [client]);
+  }, [client, reload]);
 
   const verifyDevice = async (deviceId: string) => {
     if (!crypto) return;
@@ -360,6 +362,21 @@ function SessionsTab({
     }
   };
 
+  const verifyWithKey = async () => {
+    if (!recoveryKey.trim()) return;
+    try {
+      setStatus("verifying this session …");
+      const res = await verifyWithRecoveryKey(client, recoveryKey);
+      setStatus(
+        res ? `session verified ✔ — key backup: ${res.imported}/${res.total} keys` : "session verified ✔",
+      );
+      setRecoveryKey("");
+      setReload((n) => n + 1);
+    } catch (e) {
+      setStatus(errorMessage(e));
+    }
+  };
+
   return (
     <div>
       <h3>sessions</h3>
@@ -379,6 +396,27 @@ function SessionsTab({
           </button>
         )}
       </div>
+      {crypto && myDeviceId && verifiedMap[myDeviceId] === false && (
+        <>
+          <div className="setting-row">
+            <span className="setting-label">verify session</span>
+            <input
+              type="password"
+              value={recoveryKey}
+              onChange={(e) => setRecoveryKey(e.target.value)}
+              placeholder="recovery key or security phrase"
+              onKeyDown={(e) => e.key === "Enter" && void verifyWithKey()}
+            />
+            <button className="linkbtn" onClick={() => void verifyWithKey()}>
+              [verify]
+            </button>
+          </div>
+          <p className="dim">
+            Verifiziert diese Sitzung mit deinem Wiederherstellungsschlüssel oder deiner
+            Sicherheitsphrase — kein zweites Gerät nötig.
+          </p>
+        </>
+      )}
       {status && <div className="setting-status">-!- {status}</div>}
       {devices === null ? (
         <p className="dim">loading devices …</p>

@@ -1,6 +1,21 @@
 import * as sdk from "matrix-js-sdk";
+import { decodeRecoveryKey, deriveRecoveryKeyFromPassphrase } from "matrix-js-sdk/lib/crypto-api/index.js";
 
 const SESSION_KEY = "matrixclient.session.v1";
+
+// --- Verifizierung per Wiederherstellungsschlüssel / Sicherheitsphrase ---
+// Der SDK-Callback getSecretStorageKey liefert den aus dem Recovery-Key bzw.
+// der Phrase abgeleiteten 4S-Schlüssel, wenn die Krypto-Schicht ihn braucht.
+// Wir hinterlegen ihn nur kurz während verifyWithRecoveryKey() und räumen
+// danach wieder auf — er liegt nie dauerhaft herum.
+let pendingSsss: { keyId: string; key: Uint8Array<ArrayBuffer> } | null = null;
+
+const cryptoCallbacks: NonNullable<sdk.ICreateClientOpts["cryptoCallbacks"]> = {
+  getSecretStorageKey: async ({ keys }) => {
+    if (pendingSsss && keys[pendingSsss.keyId]) return [pendingSsss.keyId, pendingSsss.key];
+    return null;
+  },
+};
 
 /**
  * Nach dem ersten Login arbeiten wir nur noch mit dem Access-Token —
@@ -163,6 +178,7 @@ export async function createMatrixClient(session: Session): Promise<sdk.MatrixCl
     userId: session.userId,
     accessToken: session.accessToken,
     deviceId: session.deviceId,
+    cryptoCallbacks,
   };
   const store = new sdk.IndexedDBStore({
     indexedDB: window.indexedDB,
@@ -186,6 +202,62 @@ export async function createMatrixClient(session: Session): Promise<sdk.MatrixCl
     }
     // frischer Client ohne den kaputten Store (Default: MemoryStore)
     return sdk.createClient(baseOpts);
+  }
+}
+
+/**
+ * Diese Session mit Wiederherstellungsschlüssel ODER Sicherheitsphrase
+ * verifizieren — ohne zweites Gerät. Holt die Cross-Signing-Schlüssel aus dem
+ * Secret Storage (4S), signiert damit dieses Gerät (→ verifiziert) und
+ * entsperrt das Key-Backup. Rückgabe: wiederhergestellte Backup-Schlüssel
+ * (oder null, wenn kein Backup vorhanden).
+ */
+export async function verifyWithRecoveryKey(
+  client: sdk.MatrixClient,
+  input: string,
+): Promise<{ imported: number; total: number } | null> {
+  const crypto = client.getCrypto();
+  if (!crypto) throw new Error("Verschlüsselung ist nicht aktiv.");
+
+  const keyId = await client.secretStorage.getDefaultKeyId();
+  if (!keyId) {
+    throw new Error(
+      "Auf diesem Account ist kein Wiederherstellungsschlüssel eingerichtet (Secret Storage fehlt).",
+    );
+  }
+  const keyInfo = (await client.secretStorage.getKey(keyId))?.[1];
+  if (!keyInfo) throw new Error("Secret-Storage-Schlüsselinfo nicht gefunden.");
+
+  // Eingabe erst als Wiederherstellungsschlüssel dekodieren; scheitert das,
+  // als Passphrase ableiten (nur wenn der Key eine Passphrase hinterlegt hat).
+  let key: Uint8Array<ArrayBuffer>;
+  try {
+    key = decodeRecoveryKey(input.trim());
+  } catch {
+    if (!keyInfo.passphrase) throw new Error("Ungültiger Wiederherstellungsschlüssel.");
+    key = await deriveRecoveryKeyFromPassphrase(
+      input,
+      keyInfo.passphrase.salt,
+      keyInfo.passphrase.iterations,
+    );
+  }
+  if (!(await client.secretStorage.checkKey(key, keyInfo))) {
+    throw new Error("Schlüssel oder Phrase ist falsch.");
+  }
+
+  pendingSsss = { keyId, key };
+  try {
+    // Cross-Signing aus 4S laden und dieses Gerät signieren → verifiziert.
+    await crypto.bootstrapCrossSigning({});
+    // Key-Backup entsperren und wiederherstellen (falls vorhanden).
+    try {
+      await crypto.loadSessionBackupPrivateKeyFromSecretStorage();
+      return await crypto.restoreKeyBackup();
+    } catch {
+      return null; // kein/leeres Backup — die Verifizierung selbst hat geklappt
+    }
+  } finally {
+    pendingSsss = null;
   }
 }
 
