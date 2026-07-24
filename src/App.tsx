@@ -15,6 +15,7 @@ import {
   saveSession,
   sessionIsPersistent,
   setRoomMuted,
+  verifyWithRecoveryKey,
   type Session,
 } from "./matrix";
 import { notifyAllowed, showNotification } from "./notify";
@@ -450,6 +451,23 @@ export default function App() {
       case "verify": {
         const crypto = client.getCrypto();
         if (!crypto) return setFlash("encryption not initialised");
+        // /verify <recovery key | security phrase> → diese Session ohne
+        // zweites Gerät verifizieren. /verify ohne Argument → Emoji-SAS.
+        if (arg) {
+          try {
+            setFlash("verifying this session …");
+            const res = await verifyWithRecoveryKey(client, arg);
+            setFlash(
+              res
+                ? `session verified ✔ — key backup: ${res.imported}/${res.total} keys`
+                : "session verified ✔",
+            );
+            bump();
+          } catch (e) {
+            setFlash(errorMessage(e));
+          }
+          break;
+        }
         const req = await crypto.requestOwnUserVerification();
         setVerification(req);
         break;
