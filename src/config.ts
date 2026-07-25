@@ -15,6 +15,11 @@ export interface AppConfig {
   autoLogin?: boolean;
   /** Raum (Alias oder Raum-ID), der nach dem Start ausgewählt wird */
   defaultRoom?: string;
+  /**
+   * Cookieloser Nutzungs-Ping an den eigenen Collector, z.B. "/api/hit"
+   * (same-origin) oder eine absolute URL. Leer/fehlt = kein Tracking.
+   */
+  statsUrl?: string;
 }
 
 export async function loadConfig(): Promise<AppConfig> {
