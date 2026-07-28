@@ -1,7 +1,7 @@
 {
   "name": "raute-chat",
   "private": true,
-  "version": "0.3.6",
+  "version": "0.3.7",
   "type": "module",
   "description": "Raute Chat — ein Matrix-Client im IRC-Look, vorkonfigurierbar für One-Click-Verteilung",
   "scripts": {

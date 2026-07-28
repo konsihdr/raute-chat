@@ -65,6 +65,18 @@ env_var() {
   echo "${value:-$default}"
 }
 
+# Secret idempotent sicherstellen: aus .env lesen, sonst neu erzeugen und
+# ablegen (STATS_SECRET = Tages-Salt, STATS_TOKEN = Zugriff auf die Stats-Seite).
+ensure_secret() {
+  local key="$1" bytes="${2:-32}" value
+  value="$(env_var "$key" "")"
+  if [[ -z "$value" ]]; then
+    value="$(openssl rand -hex "$bytes" 2>/dev/null || head -c "$bytes" /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    write_var "$key" "$value"
+  fi
+  echo "$value"
+}
+
 main() {
   local no_pull=false bind_override=""
   while [[ $# -gt 0 ]]; do
@@ -101,6 +113,14 @@ main() {
   fi
   write_var BIND_IP "$bind"
 
+  # --- Nutzungs-Statistik (self-hosted, cookielos) ------------------------
+  # Secrets einmalig erzeugen; STATS_URL aktiviert den Ping in der App
+  # (Build-Arg → same-origin /api/hit, von der App-nginx zum Collector).
+  ensure_secret STATS_SECRET 32 >/dev/null
+  local stats_token
+  stats_token="$(ensure_secret STATS_TOKEN 16)"
+  write_var STATS_URL "/api/hit"
+
   echo "==> Baue und starte Container (bind: $bind)"
   docker compose up -d --build --remove-orphans
 
@@ -108,9 +128,10 @@ main() {
   # Bei 0.0.0.0 gegen localhost testen, sonst gegen die Bind-IP selbst
   local check_host="$bind"
   [[ "$bind" == "0.0.0.0" ]] && check_host="127.0.0.1"
-  local web_port app_port ok=true
+  local web_port app_port stats_port ok=true
   web_port="$(env_var WEB_PORT 8480)"
   app_port="$(env_var APP_PORT 8481)"
+  stats_port="$(env_var STATS_PORT 8482)"
 
   # Eigene Retry-Schleife statt curl --retry: dessen --max-time deckelt bei
   # manchen curl-Versionen die GESAMTE Retry-Sequenz statt nur den
@@ -136,6 +157,7 @@ main() {
   echo "==> Fertig. Freigabe im NetBird-Netz:"
   echo "      Website + Docs:  http://$bind:$web_port/   (Docs: /docs/)"
   echo "      Web-App:         http://$bind:$app_port/"
+  echo "      Nutzungs-Stats:  http://$bind:$stats_port/?token=$stats_token"
   echo
   echo "    Wer zugreifen darf, steuern die Access-Policies im NetBird-Dashboard"
   echo "    (Peer-Gruppe dieses Servers → Gruppe der Nutzer-Geräte, TCP $web_port/$app_port)."

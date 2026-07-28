@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ClientEvent, EventType, MatrixEventEvent, MsgType, RoomEvent, RoomMemberEvent, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
 import { CryptoEvent, type VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js";
 import { loadConfig, type AppConfig } from "./config";
+import { pingUsage } from "./stats";
 import {
   clearSession,
   createMatrixClient,
@@ -228,6 +229,7 @@ export default function App() {
     void (async () => {
       const cfg = await loadConfig();
       setConfig(cfg);
+      pingUsage(cfg);
       defaultRoomRef.current = cfg.defaultRoom;
 
       // Reihenfolge: gespeicherte Session (Access-Token) vor dem

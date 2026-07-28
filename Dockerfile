@@ -8,6 +8,10 @@ RUN npm ci
 COPY tsconfig.json vite.config.ts index.html ./
 COPY public ./public
 COPY src ./src
+# Zentrale Instanz kann per Build-Arg den Nutzungs-Ping aktivieren
+# (deploy.sh setzt STATS_URL=/api/hit); leer = kein Tracking.
+ARG VITE_STATS_URL=""
+ENV VITE_STATS_URL=$VITE_STATS_URL
 RUN npm run build
 
 FROM nginx:alpine
