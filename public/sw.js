@@ -44,7 +44,16 @@ self.addEventListener("fetch", (event) => {
         } catch {
           const hit = await cache.match(event.request);
           if (hit) return hit;
-          throw new Error("offline");
+          // Weder Netz noch Cache. Hier bewusst KEIN throw: der Browser macht
+          // daraus sonst eine kryptische Meldung ("FetchEvent.respondWith
+          // received an error: Error: offline"), die aussieht, als wäre die
+          // App kaputt — auch wenn nur der Server gerade nicht antwortet.
+          return new Response(
+            '<!doctype html><meta charset="utf-8"><title>offline</title>' +
+              '<body style="font:14px ui-monospace,Menlo,monospace;padding:2rem">' +
+              "*** raute chat ***<p>-!- offline — kein Kontakt zum Server.",
+            { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
+          );
         }
       }),
     );
