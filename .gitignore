@@ -2,12 +2,9 @@
 node_modules/
 dist/
 
-# Vorkonfigurierte Zugangsdaten gehören NICHT ins Repo –
-# sie werden vom Installer / manuell erzeugt (siehe public/config.sample.json)
-public/config.json
-
-# Server-Zustand des Deployments (schreibt deploy.sh: BIND_IP etc.)
+# Lokale Vite-Umgebungsvariablen
 .env
+.env.local
 
 # System
 .DS_Store

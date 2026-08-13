@@ -1,7 +1,0 @@
-{
-  "homeserverUrl": "https://matrix.example.org",
-  "userId": "@alice:example.org",
-  "password": "nur-fuer-persoenliche-ein-nutzer-verteilung",
-  "autoLogin": true,
-  "defaultRoom": "#allgemein:example.org"
-}

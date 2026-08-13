@@ -1,0 +1,10 @@
+# Cloudflare Pages — Routing-Regeln für die Landing Page.
+
+# RFC 9116 verlangt /.well-known/security.txt als maßgebliche Stelle (und
+# genau darauf zeigt das Canonical-Feld in der Datei). Im Repo liegt sie
+# trotzdem als website/security.txt OHNE Punkt-Verzeichnis: ob Cloudflare
+# Pages Verzeichnisse mit führendem Punkt mit ausliefert, ist nirgends
+# dokumentiert und in der Community umstritten. Dieser Rewrite (Status 200,
+# kein Redirect) liefert den kanonischen Pfad aus der punktlosen Datei —
+# damit stimmt die RFC-Adresse unabhängig davon, wie Pages Dotfiles behandelt.
+/.well-known/security.txt  /security.txt  200

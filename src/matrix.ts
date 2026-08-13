@@ -18,8 +18,8 @@ const cryptoCallbacks: NonNullable<sdk.ICreateClientOpts["cryptoCallbacks"]> = {
 };
 
 /**
- * Nach dem ersten Login arbeiten wir nur noch mit dem Access-Token —
- * das Passwort aus der config.json wird danach nicht mehr gebraucht.
+ * Nach dem Login arbeiten wir nur noch mit dem Access-Token — das Passwort
+ * wird danach nicht mehr gebraucht und nirgends gespeichert.
  */
 export interface Session {
   homeserverUrl: string;
@@ -95,20 +95,16 @@ export async function requestPersistentStorage(): Promise<boolean> {
  * Login-Eingabe "user:server" (auch "@user:server" oder volle Matrix-ID)
  * in Localpart + Homeserver-URL auflösen. Der Homeserver wird per
  * Standard-Discovery gefunden: erst https://<domain>/.well-known/matrix/client,
- * sonst https://<domain> direkt. Ohne Domain-Teil greift der Fallback aus
- * der config.json (homeserverUrl).
+ * sonst https://<domain> direkt. Der Domain-Teil ist Pflicht — einen
+ * vorkonfigurierten Homeserver gibt es nicht.
  */
 export async function resolveLogin(
   input: string,
-  fallbackHomeserver?: string,
 ): Promise<{ user: string; homeserverUrl: string }> {
   const trimmed = input.trim().replace(/^@/, "");
   const idx = trimmed.indexOf(":");
   if (idx === -1) {
-    if (!fallbackHomeserver) {
-      throw new Error("user als user:server angeben, z.B. konsi:matrix.example.org");
-    }
-    return { user: trimmed, homeserverUrl: fallbackHomeserver };
+    throw new Error("user als user:server angeben, z.B. konsi:matrix.example.org");
   }
   const user = trimmed.slice(0, idx);
   const domain = trimmed.slice(idx + 1).trim().toLowerCase();

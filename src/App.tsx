@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ClientEvent, EventType, MatrixEventEvent, MsgType, RoomEvent, RoomMemberEvent, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
 import { CryptoEvent, type VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js";
-import { loadConfig, type AppConfig } from "./config";
-import { pingUsage } from "./stats";
 import {
   clearSession,
   createMatrixClient,
@@ -40,7 +38,6 @@ type Phase = "boot" | "login" | "connecting" | "ready";
 
 export default function App() {
   const [phase, setPhase] = useState<Phase>("boot");
-  const [config, setConfig] = useState<AppConfig>({});
   const [client, setClient] = useState<MatrixClient | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
@@ -79,7 +76,6 @@ export default function App() {
   const bump = useCallback(() => setTick((t) => t + 1), []);
 
   const bootedRef = useRef(false);
-  const defaultRoomRef = useRef<string | undefined>(undefined);
   const lastReceiptRef = useRef<string | null>(null);
 
   // Refs für Event-Listener, die den jeweils aktuellen Wert brauchen,
@@ -223,60 +219,37 @@ export default function App() {
     [bump],
   );
 
+  // Beim Start die gespeicherte Session (Access-Token) wiederverwenden —
+  // sonst die Login-Maske zeigen.
   useEffect(() => {
     if (bootedRef.current) return;
     bootedRef.current = true;
-    void (async () => {
-      const cfg = await loadConfig();
-      setConfig(cfg);
-      pingUsage(cfg);
-      defaultRoomRef.current = cfg.defaultRoom;
-
-      // Reihenfolge: gespeicherte Session (Access-Token) vor dem
-      // vorkonfigurierten Passwort-Login — so loggen wir uns nicht
-      // bei jedem Seitenaufruf neu ein.
-      const existing = loadSession();
-      if (existing) {
-        // Persist-Grant bei jedem Start erneuern: Browser gewähren ihn oft
-        // erst nach etwas Engagement (mehrfache Besuche), also ruhig erneut
-        // fragen, wenn die Session bleiben soll.
-        if (sessionIsPersistent()) void requestPersistentStorage();
-        connect(existing).catch((e) => {
-          // lieber Login-Maske mit Fehler als ein hängender Boot-Screen
-          setLoginError(`reconnect failed: ${errorMessage(e)}`);
-          setPhase("login");
-        });
-        return;
-      }
-      if (cfg.autoLogin && cfg.homeserverUrl && cfg.userId && cfg.password) {
-        try {
-          const s = await loginWithPassword(cfg.homeserverUrl, cfg.userId, cfg.password);
-          saveSession(s, true);
-          void connect(s);
-          return;
-        } catch (e) {
-          setLoginError(`auto-login failed: ${errorMessage(e)}`);
-        }
-      }
+    const existing = loadSession();
+    if (!existing) {
       setPhase("login");
-    })();
+      return;
+    }
+    // Persist-Grant bei jedem Start erneuern: Browser gewähren ihn oft
+    // erst nach etwas Engagement (mehrfache Besuche), also ruhig erneut
+    // fragen, wenn die Session bleiben soll.
+    if (sessionIsPersistent()) void requestPersistentStorage();
+    connect(existing).catch((e) => {
+      // lieber Login-Maske mit Fehler als ein hängender Boot-Screen
+      setLoginError(`reconnect failed: ${errorMessage(e)}`);
+      setPhase("login");
+    });
   }, [connect]);
 
-  // Nach dem ersten Sync den Default-Raum (aus der Config) oder den ersten
-  // Raum auswählen. Läuft bei jedem Render, weil Räume erst nach und nach
-  // aus dem Sync auftauchen.
+  // Nach dem ersten Sync den alphabetisch ersten Raum auswählen. Läuft bei
+  // jedem Render, weil Räume erst nach und nach aus dem Sync auftauchen.
   useEffect(() => {
     if (phase !== "ready" || !client || selectedRoomId) return;
     const rooms = client
       .getRooms()
       .filter((r) => r.getMyMembership() === "join" && !r.isSpaceRoom());
     if (rooms.length === 0) return;
-    const wanted = defaultRoomRef.current;
-    const match = wanted
-      ? rooms.find((r) => r.roomId === wanted || r.getCanonicalAlias() === wanted)
-      : undefined;
-    const fallback = [...rooms].sort((a, b) => roomLabel(a).localeCompare(roomLabel(b)))[0];
-    setSelectedRoomId((match ?? fallback).roomId);
+    const first = [...rooms].sort((a, b) => roomLabel(a).localeCompare(roomLabel(b)))[0];
+    setSelectedRoomId(first.roomId);
   });
 
   // Lesebestätigung für die letzte sichtbare Nachricht des aktiven Raums,
@@ -368,7 +341,7 @@ export default function App() {
   const handleLogin = async (userInput: string, password: string, remember: boolean) => {
     setLoginError(null);
     try {
-      const { user, homeserverUrl } = await resolveLogin(userInput, config.homeserverUrl);
+      const { user, homeserverUrl } = await resolveLogin(userInput);
       const s = await loginWithPassword(homeserverUrl, user, password);
       saveSession(s, remember);
       await connect(s);
@@ -584,7 +557,7 @@ export default function App() {
         <div className="boot">
           <div className="logintitle">*** raute chat ***</div>
           <p className="dim">
-            {phase === "boot" ? "loading configuration …" : "connecting & syncing …"}
+            {phase === "boot" ? "restoring session …" : "connecting & syncing …"}
           </p>
         </div>
       </div>
@@ -592,7 +565,7 @@ export default function App() {
   }
 
   if (phase === "login" || !client) {
-    return <LoginScreen config={config} error={loginError} onLogin={handleLogin} />;
+    return <LoginScreen error={loginError} onLogin={handleLogin} />;
   }
 
   const rooms = client.getRooms();

@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from "react";
-import type { AppConfig } from "../config";
 
 interface Props {
-  config: AppConfig;
   error: string | null;
   onLogin: (user: string, password: string, remember: boolean) => Promise<void>;
 }
@@ -12,9 +10,9 @@ interface Props {
  * Domain-Teil abgeleitet (Discovery in resolveLogin), ein eigenes
  * Server-Feld braucht es nicht.
  */
-export function LoginScreen({ config, error, onLogin }: Props) {
-  const [user, setUser] = useState(config.userId ?? "");
-  const [password, setPassword] = useState(config.password ?? "");
+export function LoginScreen({ error, onLogin }: Props) {
+  const [user, setUser] = useState("");
+  const [password, setPassword] = useState("");
   // Default an: verhält sich wie bisher (Login bleibt) und ist das, was die
   // meisten erwarten. Aus → Login endet mit dem Browserfenster.
   const [remember, setRemember] = useState(true);
@@ -41,7 +39,7 @@ export function LoginScreen({ config, error, onLogin }: Props) {
             value={user}
             onChange={(e) => setUser(e.target.value)}
             placeholder="user:example.org"
-            autoFocus={!user}
+            autoFocus
             required
           />
         </label>
@@ -51,7 +49,6 @@ export function LoginScreen({ config, error, onLogin }: Props) {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            autoFocus={!!user}
             required
           />
         </label>

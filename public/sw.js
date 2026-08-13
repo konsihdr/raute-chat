@@ -1,7 +1,7 @@
 /*
  * Minimaler Service Worker für die PWA-Installierbarkeit.
  * Strategie bewusst konservativ, damit Updates nie hängen bleiben:
- *   - Navigation + config.json: network-first (Fallback: Cache)
+ *   - Navigation: network-first (Fallback: Cache)
  *   - /assets/ (von Vite content-gehasht): cache-first
  * Es wird nichts vorab gecacht — der Chat selbst braucht ohnehin Netz.
  */
@@ -33,8 +33,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Startseite & Konfiguration: frisch vom Netz, Cache nur als Offline-Fallback
-  if (event.request.mode === "navigate" || url.pathname.endsWith("config.json")) {
+  // Startseite: frisch vom Netz, Cache nur als Offline-Fallback
+  if (event.request.mode === "navigate") {
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
         try {
