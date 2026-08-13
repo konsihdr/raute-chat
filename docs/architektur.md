@@ -31,7 +31,7 @@ Render-Funktionen über SDK-Daten.
 Es gibt bewusst **keine Laufzeit-Konfiguration** mehr: früher lud
 `config.ts` eine `config.json` neben dem Build (vorkonfigurierte
 Verteilung inkl. Auto-Login mit Klartext-Passwort). Das ist mit dem
-Wechsel auf Cloudflare Pages entfallen — der Client startet immer mit
+Wechsel auf Cloudflare Workers entfallen — der Client startet immer mit
 der Login-Maske.
 
 ## Komponenten (src/components/)

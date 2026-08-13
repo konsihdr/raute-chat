@@ -1,5 +1,5 @@
-# Cloudflare Pages — Caching-Regeln für die Web-App (landet über public/
-# im Build-Output dist/ und wird dort von Pages ausgewertet).
+# Cloudflare — Caching-Regeln für die Web-App (landet über public/ im
+# Build-Output dist/ und wird dort als Teil der statischen Assets ausgewertet).
 # Grundregel: von Vite content-gehashte Assets ewig cachen, alles
 # andere gar nicht — so greifen Updates sofort, ohne dass der Service Worker
 # oder der Update-Hinweis (version.json) an einer alten Kopie klebt.

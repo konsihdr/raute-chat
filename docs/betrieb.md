@@ -17,45 +17,59 @@ läuft aus jedem Ordner, Unterverzeichnis oder Webserver. Ein Backend
 braucht sie nicht: der Client spricht direkt mit dem Homeserver, der
 dafür die üblichen CORS-Header liefern muss (Synapse-Standard).
 
-## Deployment (Cloudflare Pages)
+## Deployment (Cloudflare Workers mit statischen Assets)
 
-Das Repo speist **zwei Pages-Projekte**. Beide hängen am selben
-GitHub-Repo (`github.com/konsihdr/raute-chat`) und bauen bei jedem Push
-auf `main` automatisch neu.
+Das Repo speist **zwei getrennte Worker**. Es gibt keinen „App/Web"-
+Schalter innerhalb eines Projekts — es sind zwei eigenständige Einträge
+im Dashboard, die beide am selben GitHub-Repo
+(`github.com/konsihdr/raute-chat`) hängen und bei jedem Push auf `main`
+automatisch neu bauen. Unterschieden werden sie allein über das
+Deploy-Kommando bzw. die dort referenzierte Wrangler-Config.
 
-| Projekt          | Build-Kommando  | Output-Verzeichnis | Domain           |
-| ---------------- | --------------- | ------------------ | ---------------- |
-| `raute-chat-web` | *(leer lassen)* | `website`          | `raute.chat`     |
-| `raute-chat-app` | `npm run build` | `dist`             | `app.raute.chat` |
+| Worker           | Build-Kommando  | Deploy-Kommando                            | Assets    | Domain           |
+| ---------------- | --------------- | ------------------------------------------ | --------- | ---------------- |
+| `raute-chat-web` | *(leer lassen)* | `npx wrangler deploy -c wrangler.web.jsonc` | `website` | `raute.chat`     |
+| `raute-chat-app` | `npm run build` | `npx wrangler deploy -c wrangler.app.jsonc` | `dist`    | `app.raute.chat` |
 
-Einrichtung pro Projekt (Cloudflare Dashboard → Workers & Pages →
-Create → Pages → Connect to Git):
+Einrichtung pro Worker (Cloudflare Dashboard → Workers & Pages →
+Create → Import a repository):
 
 1. Repo auswählen, Production branch `main`.
-2. Build-Kommando und Output-Verzeichnis aus der Tabelle eintragen.
-   Beim Website-Projekt bleibt das Build-Kommando **leer** — `website/`
-   ist fertiges HTML, es wird nur hochgeladen.
-3. Custom Domain zuweisen (Pages-Projekt → Custom domains). Liegt die
-   Zone `raute.chat` schon bei Cloudflare, legt Pages den CNAME selbst
-   an und stellt das Zertifikat aus.
+2. Build- und Deploy-Kommando aus der Tabelle eintragen. Beim
+   Website-Worker bleibt das Build-Kommando **leer** — `website/` ist
+   fertiges HTML und wird nur hochgeladen.
+3. **Wichtig:** der Name des Workers im Dashboard muss dem Feld `name`
+   in der jeweiligen `wrangler.*.jsonc` entsprechen. Weicht er ab,
+   deployt Wrangler in einen *anderen* (ggf. neu angelegten) Worker und
+   das Dashboard-Projekt bleibt scheinbar leer.
+4. Custom Domain zuweisen (Worker → Settings → Domains & Routes). Liegt
+   die Zone `raute.chat` schon bei Cloudflare, wird der DNS-Eintrag
+   automatisch gesetzt und das Zertifikat ausgestellt.
+
+Auf Nicht-Production-Branches führt Workers Builds statt `deploy` das
+Preview-Kommando `npx wrangler versions upload -c <config>` aus — die
+`-c`-Angabe wird dort genauso gebraucht, sonst bricht der Deploy mit
+„Missing entry-point to Worker script or to assets directory" ab.
 
 Node-Version: `.node-version` im Repo-Root pinnt Node 22 für den
-App-Build — sonst nimmt Pages seinen (älteren) Default, mit dem Vite 8
-und TypeScript 6 nicht bauen.
+App-Build — sonst nimmt die Build-Umgebung ihren (älteren) Default, mit
+dem Vite 8 und TypeScript 6 nicht bauen.
 
-Weil beide Projekte am selben Repo hängen, baut jeder Push zunächst
-beide neu. Wen das stört, setzt pro Projekt *Settings → Build →
-Build watch paths*: `website/*` für die Website, alles andere für die App.
+Weil beide Worker am selben Repo hängen, baut jeder Push zunächst beide
+neu. Wen das stört, setzt pro Worker *Settings → Build → Build watch
+paths*: `website/*` für die Website, alles andere für die App.
 
-Es gibt bewusst **keine `_redirects` mit SPA-Fallback** für die App:
-Pages liefert für unbekannte Pfade ohnehin die `index.html` aus, solange
-kein `404.html` im Output liegt — und die App macht gar kein
-Client-Routing, sie lebt komplett unter `/`.
+Es gibt bewusst **kein `not_found_handling`** (und keinen SPA-Fallback)
+für die App: sie macht gar kein Client-Routing, sondern lebt komplett
+unter `/`. Unbekannte Pfade dürfen also ehrlich 404 liefern.
 
 ### Caching-Header
 
 `public/_headers` landet über den Vite-Build in `dist/` und ersetzt die
-frühere nginx-Konfiguration:
+frühere nginx-Konfiguration. Worker mit statischen Assets werten
+`_headers` und `_redirects` genauso aus wie Cloudflare Pages — die
+Dateien müssen dafür im Assets-Verzeichnis liegen und werden selbst
+nicht ausgeliefert:
 
 - `/assets/*` → `max-age=31536000, immutable` (Vite hasht die Dateinamen)
 - `/sw.js`, `/version.json`, `/index.html` → `no-cache`, damit Updates
@@ -77,7 +91,7 @@ Status 200, kein Redirect):
 /.well-known/security.txt  /security.txt  200
 ```
 
-Grund: ob Cloudflare Pages Verzeichnisse mit führendem Punkt mit
+Grund: ob Cloudflare Verzeichnisse mit führendem Punkt mit
 ausliefert, ist nicht dokumentiert und in der Community umstritten. So
 stimmt die kanonische Adresse unabhängig davon. **Nach dem ersten Deploy
 einmal prüfen:**
@@ -100,10 +114,10 @@ App. Kein Cookie-Banner nötig.**
   kein Cookie). Matrix-Auth läuft über einen Access-Token im Request-
   Header, nicht über Cookies.
 - Reichweitenmessung über **Cloudflare Web Analytics**: im Dashboard pro
-  Pages-Projekt unter *Analytics → Web Analytics* aktivieren. Cookielos,
+  Worker unter *Analytics → Web Analytics* aktivieren. Cookielos,
   ohne personenbezogene Daten und ohne seitenübergreifendes Tracking —
   im Repo steht dafür kein Zeilchen Code. Der frühere eigene Collector
-  (`stats/collector.py`, Python + SQLite) ist entfallen: Pages hostet nur
+  (`stats/collector.py`, Python + SQLite) ist entfallen: dort laufen nur
   statische Dateien, ein dauerhaft laufender Prozess ist dort nicht
   vorgesehen.
 
@@ -139,7 +153,7 @@ werden** — dafür sorgt der `no-cache`-Eintrag in `public/_headers`.
 
 ## Updates einspielen
 
-Push auf `main` genügt: Cloudflare Pages baut und veröffentlicht beide
+Push auf `main` genügt: Cloudflare baut und veröffentlicht beide
 Projekte automatisch. Nutzer mit offener Sitzung sehen den
 Update-Hinweis oben binnen 20 Minuten.
 
@@ -149,5 +163,5 @@ Vor dem Push lokal prüfen:
 npm run build     # tsc --noEmit + vite build — muss fehlerfrei durchlaufen
 ```
 
-Rollback: im Pages-Dashboard unter *Deployments* ein früheres Deployment
+Rollback: im Dashboard des Workers unter *Deployments* ein früheres Deployment
 auf „Rollback to this deployment" setzen.

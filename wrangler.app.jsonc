@@ -1,0 +1,19 @@
+// Web-App (app.raute.chat) — Cloudflare Worker mit statischen Assets.
+//
+// Kein Worker-Script, nur ein Verzeichnis: `main` fehlt bewusst, damit
+// ausschließlich die gebauten Dateien aus dist/ ausgeliefert werden.
+// dist/_headers (kommt über public/) wird dabei automatisch ausgewertet.
+//
+// Deploy-Kommando im Dashboard:
+//   npx wrangler deploy -c wrangler.app.jsonc            (Production)
+//   npx wrangler versions upload -c wrangler.app.jsonc   (Preview-Branches)
+//
+// Bewusst ohne `not_found_handling`: die App macht kein Client-Routing,
+// sie lebt komplett unter "/". Unbekannte Pfade dürfen also 404 sein.
+{
+  "name": "raute-chat-app",
+  "compatibility_date": "2026-08-13",
+  "assets": {
+    "directory": "./dist"
+  }
+}

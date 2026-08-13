@@ -6,7 +6,7 @@ jedem Matrix-Server kompatibel.
 
 Der Build ist eine rein statische Web-App **ohne eigenes Backend**: angemeldet
 wird mit `user:server`, den Homeserver findet der Client per
-`.well-known`-Discovery selbst. Gehostet wird auf Cloudflare Pages —
+`.well-known`-Discovery selbst. Gehostet wird auf Cloudflare Workers —
 [raute.chat](https://raute.chat) für die Landing Page,
 [app.raute.chat](https://app.raute.chat) für den Client. Die JavaScript-Basis:
 Vite + React + matrix-js-sdk.
@@ -17,7 +17,7 @@ Vite + React + matrix-js-sdk.
   Slash-Kommandos, E2EE/Verifikation Schritt für Schritt, Mute,
   Themes, iPhone-Bedienung
 - **[Betrieb](docs/betrieb.md)** — bauen & deployen: Web-Build,
-  Cloudflare Pages, Analytics, Impressum
+  Cloudflare Workers, Analytics, Impressum
 - **[Architektur](docs/architektur.md)** — für Entwickler: Module,
   Render-Modell, E2EE-/Medien-Pipeline
 
@@ -170,15 +170,15 @@ npm run build     # tsc + Produktions-Build nach dist/
 npm run preview   # gebauten Client lokal testen
 ```
 
-## Deployment (Cloudflare Pages)
+## Deployment (Cloudflare Workers)
 
-Zwei Pages-Projekte aus **diesem** Repo, beide bauen automatisch bei
-jedem Push auf `main`:
+**Zwei** Worker mit statischen Assets, beide aus diesem Repo, beide
+bauen automatisch bei jedem Push auf `main`:
 
-| Projekt          | Root  | Build-Kommando  | Output    | Domain          |
-| ---------------- | ----- | --------------- | --------- | --------------- |
-| `raute-chat-web` | `/`   | *(keins)*       | `website` | `raute.chat`      |
-| `raute-chat-app` | `/`   | `npm run build` | `dist`    | `app.raute.chat`  |
+| Worker           | Build-Kommando  | Assets    | Wrangler-Config      | Domain           |
+| ---------------- | --------------- | --------- | -------------------- | ---------------- |
+| `raute-chat-web` | *(keins)*       | `website` | `wrangler.web.jsonc` | `raute.chat`     |
+| `raute-chat-app` | `npm run build` | `dist`    | `wrangler.app.jsonc` | `app.raute.chat` |
 
 Einrichtung, Caching-Header, Analytics und der Update-Hinweis stehen in
 [`docs/betrieb.md`](docs/betrieb.md).

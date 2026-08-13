@@ -19,7 +19,8 @@ lässt den Build also scheitern.
 
 ## Deployten Stand prüfen
 
-Deployt wird über Cloudflare Pages (Push auf `main` → automatischer Build).
+Deployt wird über Cloudflare Workers Builds (Push auf `main` → automatischer
+Build + Deploy je Worker).
 Ohne Browser lässt sich der ausgelieferte Stand per `curl` verifizieren:
 
 ```sh
