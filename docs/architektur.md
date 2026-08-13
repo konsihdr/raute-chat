@@ -16,16 +16,23 @@ Render-Funktionen über SDK-Daten.
 
 | Datei         | Zuständigkeit |
 | ------------- | ------------- |
-| `main.tsx`    | Bootstrap; koppelt die App-Höhe an den `visualViewport` (`--vvh`) — iOS-Tastatur-Handling |
+| `main.tsx`    | Bootstrap; koppelt die App-Höhe an den `visualViewport` (`--vvh`) — iOS-Tastatur-Handling; registriert den Service Worker (nur im PROD-Build) |
 | `App.tsx`     | Herzstück: Client-Lifecycle (Login → connect → Sync), alle SDK-Event-Listener → `bump()`, Slash-Kommandos, Layout (Statusbar/Topicbar/Sidebar/Chat), Overlays (Settings, RoomInfo, SpaceBrowser, Verification) |
-| `matrix.ts`   | Session (localStorage), Passwort-Login, `resolveLogin` (user:server → Homeserver via `.well-known`), Mute-Push-Rules, `errorMessage` |
-| `config.ts`   | `config.json` zur Laufzeit laden (Vorkonfiguration/Verteilung) |
-| `settings.ts` | Client-Einstellungen (localStorage): Theme, Schriftgröße, Inline-Bilder, Membership-Zeilen, Notifications |
+| `matrix.ts`   | Session (localStorage), Passwort-Login, `resolveLogin` (user:server → Homeserver via `.well-known`), Verifikation per Wiederherstellungsschlüssel, Mute-Push-Rules, DM-Räume, `errorMessage` |
+| `settings.ts` | Client-Einstellungen (localStorage): Theme, Schriftgröße, Inline-Bilder, Membership-Zeilen, Notifications, Raumgruppierung |
 | `notify.ts`   | Desktop-Benachrichtigungen über die Web-Notification-API; synchroner Permission-Cache für den Timeline-Handler |
-| `network.ts`  | Herkunft eines Raums: `m.bridge`-State (MSC2346) → Ghost-/Bot-Mitglieder-Heuristik → fremde Room-ID-Domain; gecacht pro Raum |
+| `update.ts`   | pollt `version.json` gegen das einkompilierte `__APP_VERSION__` → Update-Hinweis in der Statusleiste |
+| `network.ts`  | Herkunft eines Raums: `m.bridge`-State (MSC2346) → Ghost-/Bot-Mitglieder-Heuristik → fremde Room-ID-Domain; gecacht pro Raum, manuell übersteuerbar (localStorage) |
 | `media.ts`    | Medien: authentifizierte Endpoints (fetch mit Token → Blob-URL, gecacht), E2EE-Anhänge (matrix-encrypt-attachment) in beide Richtungen, Upload |
 | `format.ts`   | `roomLabel` (IRC-Namen), `nickColor` (Hash → `var(--nick-N)`, Theme entscheidet den Farbwert), `formatTime` |
+| `linkify.tsx` | URLs im Nachrichtentext anklickbar machen (Satzzeichen am Ende gehören nicht zur URL) |
 | `irc.css`     | kompletter Look; Themes als CSS-Variablen (`:root` dunkel, `:root[data-theme="light"]` hell), Mobile-Media-Query ≤ 700px |
+
+Es gibt bewusst **keine Laufzeit-Konfiguration** mehr: früher lud
+`config.ts` eine `config.json` neben dem Build (vorkonfigurierte
+Verteilung inkl. Auto-Login mit Klartext-Passwort). Das ist mit dem
+Wechsel auf Cloudflare Workers entfallen — der Client startet immer mit
+der Login-Maske.
 
 ## Komponenten (src/components/)
 
@@ -37,7 +44,8 @@ Render-Funktionen über SDK-Daten.
 | `MxcMedia`          | `MxcImage` (Inline-Thumbnail), `MediaLink` (Download), `Lightbox` (Vollbild + Pfeiltasten) |
 | `InputBar`          | Eingabe, Upload-Button, Paste, Tipp-Anzeige (gedrosselt) |
 | `MemberList`        | Nickliste: Power-Level-Präfixe @/+, Cap bei 400 |
-| `RoomInfo`          | `/info`-Overlay aus State-Events (Encryption, Join-Rules, …) |
+| `RoomInfo`          | `/info`-Overlay aus State-Events (Encryption, Join-Rules, …), übergeordnete Spaces inkl. `[join]`, manuelles Netzwerk-Override |
+| `UserInfo`          | Klick auf einen Nick: Anzeigename, Matrix-ID, Power-Level, `[private message]` → DM-Raum |
 | `SettingsPanel`     | Tabs account/appearance/notifications/sessions |
 | `SpaceBrowser`      | Space-Hierarchie erkunden, join via via-Server |
 | `VerificationPanel` | SAS-Verifikation: Accept → Auto-Start SAS → Emoji-Vergleich; Fehler immer sichtbar |
@@ -57,13 +65,16 @@ Render-Funktionen über SDK-Daten.
   cached Blob-URLs (Map, modulweit).
 - **Discovery beim Login**: `resolveLogin` strippt `@`, splittet am `:`,
   fragt `https://<domain>/.well-known/matrix/client`, Fallback
-  `https://<domain>`; ohne Domain-Teil greift `config.homeserverUrl`.
-- **Mute**: Override-Push-Rule mit Raum-ID und leeren Actions (wie
-  Element) — serverseitig, wirkt auf allen Clients.
+  `https://<domain>`; der Domain-Teil ist Pflicht.
+- **Mute**: Override-Push-Rule mit der Raum-ID als `rule_id` und der
+  Action `dont_notify` — serverseitig, wirkt auf allen Clients. Nur
+  diese Form (nicht: leere Actions) erkennen Element und FluffyChat als
+  Stummschaltung; beim Lesen sind wir tolerant und zählen jede aktive
+  Override-Regel ohne `notify` als stumm.
 
 ## Konventionen
 
 - Kommunikation, Kommentare und Commit-Messages auf Deutsch;
   ausführliche Commit-Beschreibungen.
-- Feature-Arbeit: bauen (`npm run build` bzw. `docker build`) → testen →
-  committen (Kommandos in [betrieb.md](betrieb.md)).
+- Feature-Arbeit: bauen (`npm run build`) → testen → committen
+  (Kommandos in [betrieb.md](betrieb.md)).

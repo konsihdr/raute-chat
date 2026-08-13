@@ -1,7 +1,8 @@
 /**
- * Client-seitige Einstellungen (localStorage, pro Browser/Gerät) —
- * bewusst getrennt von der ausgelieferten config.json, die die
- * Verteilungs-/Server-Konfiguration enthält.
+ * Client-seitige Einstellungen (localStorage, pro Browser/Gerät).
+ * Gelten bewusst nur lokal: Mac dunkel und iPhone hell ist damit kein
+ * Widerspruch. Geräteübergreifendes gehört ins Matrix-Konto (z.B. Mute
+ * als Push-Rule, siehe matrix.ts).
  */
 export interface Settings {
   fontSize: "small" | "normal" | "large";

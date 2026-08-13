@@ -13,22 +13,21 @@ npm run dev                          # Dev-Server auf http://localhost:5173
 npm run preview                      # den gebauten Client lokal testen
 ```
 
-Auf einer Node-losen Maschine (z. B. dem Server) läuft der Typecheck + Build
-nur über Docker — das führt in der Build-Stage `npm ci && npm run build`
-(`tsc --noEmit && vite build`) aus:
-
-```sh
-docker build --target build -t raute-chat-verify .
-```
+`npm run build` ist die eigentliche Prüfung: `tsc --noEmit` läuft mit
+`strict` + `noUnusedLocals` + `noUnusedParameters`, ein ungenutzter Import
+lässt den Build also scheitern.
 
 ## Deployten Stand prüfen
 
-Ohne Browser lässt sich ein ausgelieferter Build per `curl` gegen das Bundle
-verifizieren:
+Deployt wird über Cloudflare Workers Builds (Push auf `main` → automatischer
+Build + Deploy je Worker).
+Ohne Browser lässt sich der ausgelieferte Stand per `curl` verifizieren:
 
 ```sh
-curl -s http://<ip>:8481/version.json                     # ausgelieferte Version
-curl -s http://<ip>:8481/ | grep -o '/assets/[^"]*\.js'   # Bundle-Pfad
+curl -s  https://app.raute.chat/version.json                  # ausgelieferte Version
+curl -s  https://app.raute.chat/ | grep -o '/assets/[^"]*\.js' # Bundle-Pfad
+curl -sI https://app.raute.chat/assets/<datei>.js | grep -i cache-control  # immutable?
+curl -sI https://raute.chat/.well-known/security.txt           # muss 200 sein
 ```
 
 Dann im `/assets/*.js` bzw. `*.css` nach Markern der geänderten Stelle greppen.
@@ -44,3 +43,5 @@ zum Fehlerpfad testen.
 - **Keine synthetischen Klicks/Keystrokes**, wenn Konsi gerade selbst am
   Rechner ist.
 - Login braucht echte Zugangsdaten (matrix.hdr-it.de).
+- Es gibt keine `config.json` und keinen Auto-Login mehr — die App startet
+  immer mit der Login-Maske.

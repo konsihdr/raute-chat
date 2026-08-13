@@ -16,8 +16,8 @@ export function watchForUpdates(onUpdate: (version: string) => void): () => void
       const data = (await res.json()) as { version?: string };
       if (data.version && data.version !== __APP_VERSION__) onUpdate(data.version);
     } catch {
-      // offline oder version.json fehlt (z.B. Ein-Nutzer-Verteilung ohne
-      // Docker-Build) — dann gibt es einfach keinen Update-Hinweis
+      // offline oder version.json fehlt — dann gibt es einfach keinen
+      // Update-Hinweis
     }
   };
 

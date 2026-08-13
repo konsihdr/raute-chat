@@ -1,4 +1,4 @@
-# Raute Chat — Bauen, Verteilen, Betreiben
+# Raute Chat — Bauen, Deployen, Betreiben
 
 Bedienung steht im [handbuch.md](handbuch.md), Interna in
 [architektur.md](architektur.md).
@@ -13,98 +13,98 @@ npm run preview   # gebauten Client lokal testen
 ```
 
 `dist/` ist eine statische Web-App (relative Pfade, `base: "./"`) und
-läuft aus jedem Ordner, Unterverzeichnis oder Webserver.
+läuft aus jedem Ordner, Unterverzeichnis oder Webserver. Ein Backend
+braucht sie nicht: der Client spricht direkt mit dem Homeserver, der
+dafür die üblichen CORS-Header liefern muss (Synapse-Standard).
 
-## Vorkonfiguration (`config.json`)
+## Deployment (Cloudflare Workers mit statischen Assets)
 
-Neben der `index.html` des Builds kann eine `config.json` liegen
-(Vorlage: `public/config.sample.json`):
+Das Repo speist **zwei getrennte Worker**. Es gibt keinen „App/Web"-
+Schalter innerhalb eines Projekts — es sind zwei eigenständige Einträge
+im Dashboard, die beide am selben GitHub-Repo
+(`github.com/konsihdr/raute-chat`) hängen und bei jedem Push auf `main`
+automatisch neu bauen. Unterschieden werden sie allein über das
+Deploy-Kommando bzw. die dort referenzierte Wrangler-Config.
 
-| Feld            | Bedeutung                                                            |
-| --------------- | -------------------------------------------------------------------- |
-| `homeserverUrl` | Homeserver-URL für `autoLogin` bzw. Fallback, wenn beim Login kein `:server` angegeben wird |
-| `userId`        | Vorbelegter Login-Name (volle Matrix-ID oder Localpart)              |
-| `password`      | Passwort für den Auto-Login (Klartext! Siehe Sicherheitshinweis)     |
-| `autoLogin`     | `true` = ohne Login-Maske direkt anmelden                            |
-| `defaultRoom`   | Raum (Alias oder ID), der nach dem Start ausgewählt wird             |
+| Worker           | Build-Kommando  | Deploy-Kommando                            | Assets    | Domain           |
+| ---------------- | --------------- | ------------------------------------------ | --------- | ---------------- |
+| `raute-chat-web` | *(leer lassen)* | `npx wrangler deploy -c wrangler.web.jsonc` | `website` | `raute.chat`     |
+| `raute-chat-app` | `npm run build` | `npx wrangler deploy -c wrangler.app.jsonc` | `dist`    | `app.raute.chat` |
 
-Alle Felder optional. `public/config.json` ist gitignored.
+Einrichtung pro Worker (Cloudflare Dashboard → Workers & Pages →
+Create → Import a repository):
 
-**Sicherheitshinweis:** `config.json` mit `password` enthält das Passwort
-im Klartext — bewusster Kompromiss für die persönliche Ein-Nutzer-
-Verteilung auf eigener Infrastruktur. Der Client tauscht das Passwort
-beim ersten Start gegen ein Access-Token; die Datei nie öffentlich
-hosten (`chmod 600` setzt der Installer automatisch).
+1. Repo auswählen, Production branch `main`.
+2. Build- und Deploy-Kommando aus der Tabelle eintragen. Beim
+   Website-Worker bleibt das Build-Kommando **leer** — `website/` ist
+   fertiges HTML und wird nur hochgeladen.
+3. **Wichtig:** der Name des Workers im Dashboard muss dem Feld `name`
+   in der jeweiligen `wrangler.*.jsonc` entsprechen. Weicht er ab,
+   deployt Wrangler in einen *anderen* (ggf. neu angelegten) Worker und
+   das Dashboard-Projekt bleibt scheinbar leer.
+4. Custom Domain zuweisen (Worker → Settings → Domains & Routes). Liegt
+   die Zone `raute.chat` schon bei Cloudflare, wird der DNS-Eintrag
+   automatisch gesetzt und das Zertifikat ausgestellt.
 
-## One-Click-Install (Web)
+Auf Nicht-Production-Branches führt Workers Builds statt `deploy` das
+Preview-Kommando `npx wrangler versions upload -c <config>` aus — die
+`-c`-Angabe wird dort genauso gebraucht, sonst bricht der Deploy mit
+„Missing entry-point to Worker script or to assets directory" ab.
 
-`scripts/install.sh` baut den Client und backt die Zugangsdaten hinein:
+Node-Version: `.node-version` im Repo-Root pinnt Node 22 für den
+App-Build — sonst nimmt die Build-Umgebung ihren (älteren) Default, mit
+dem Vite 8 und TypeScript 6 nicht bauen.
 
-```sh
-./scripts/install.sh -s https://matrix.example.org -u @alice:example.org -o ~/raute-chat-app
-# oder remote per curl — siehe ./scripts/install.sh --help
-python3 -m http.server -d ~/raute-chat-app 8080
+Weil beide Worker am selben Repo hängen, baut jeder Push zunächst beide
+neu. Wen das stört, setzt pro Worker *Settings → Build → Build watch
+paths*: `website/*` für die Website, alles andere für die App.
+
+Es gibt bewusst **kein `not_found_handling`** (und keinen SPA-Fallback)
+für die App: sie macht gar kein Client-Routing, sondern lebt komplett
+unter `/`. Unbekannte Pfade dürfen also ehrlich 404 liefern.
+
+### Caching-Header
+
+`public/_headers` landet über den Vite-Build in `dist/` und ersetzt die
+frühere nginx-Konfiguration. Worker mit statischen Assets werten
+`_headers` und `_redirects` genauso aus wie Cloudflare Pages — die
+Dateien müssen dafür im Assets-Verzeichnis liegen und werden selbst
+nicht ausgeliefert:
+
+- `/assets/*` → `max-age=31536000, immutable` (Vite hasht die Dateinamen)
+- `/sw.js`, `/version.json`, `/index.html` → `no-cache`, damit Updates
+  sofort greifen und der Update-Hinweis nicht an einer alten Kopie klebt
+- global `X-Content-Type-Options` und `Referrer-Policy`
+
+Bewusst **ohne CSP**: die App verbindet sich zu einem beliebigen
+Homeserver, lädt Medien als `blob:` und führt die Krypto-WASM aus — eine
+CSP, die das alles erlaubt, schränkt praktisch nichts mehr ein.
+
+### security.txt
+
+Die Datei liegt als `website/security.txt`, also **ohne**
+Punkt-Verzeichnis. `website/_redirects` liefert sie zusätzlich unter dem
+von RFC 9116 verlangten Pfad `/.well-known/security.txt` aus (Rewrite mit
+Status 200, kein Redirect):
+
+```
+/.well-known/security.txt  /security.txt  200
 ```
 
-## Server-Deployment (Docker + NetBird)
-
-Website, Docs und Web-App laufen als Docker-Container
-(`docker-compose.yml` im Repo-Root):
-
-| Container   | Port (Standard) | Inhalt                                                  |
-| ----------- | --------------- | -------------------------------------------------------- |
-| `web`       | `8480`          | `website/` — Landing Page + `/docs/`-Handbuch (Bind-Mount, `git pull` genügt) |
-| `app`       | `8481`          | die Web-App — wird im `Dockerfile` aus `src/` gebaut (Node nur im Build-Container) |
-
-Auf dem Server (braucht nur git, Docker und den NetBird-Client):
+Grund: ob Cloudflare Verzeichnisse mit führendem Punkt mit
+ausliefert, ist nicht dokumentiert und in der Community umstritten. So
+stimmt die kanonische Adresse unabhängig davon. **Nach dem ersten Deploy
+einmal prüfen:**
 
 ```sh
-git clone https://git.hoerder.cloud/HDR/raute-chat.git && cd raute-chat
-./deploy.sh
+curl -sI https://raute.chat/.well-known/security.txt   # muss 200 liefern
+curl -s  https://raute.chat/security.txt
 ```
 
-`deploy.sh` zieht das Repo, baut die Container und bindet beide Ports an
-die **NetBird-IP** des Servers — damit sind Website und App genau für die
-Peers im NetBird-Netz erreichbar (`http://<netbird-ip>:8480` bzw. `:8481`).
-Eine eigene NetBird-*Route* ist dafür nicht nötig: Routen dienen dem
-Erreichen ganzer fremder Subnetze, die Peer-IP selbst ist im Mesh direkt
-routbar. **Wer** zugreifen darf, steuern die Access-Policies im
-NetBird-Dashboard (Gruppe des Servers ↔ Gruppe der Client-Geräte); über
-NetBird-DNS ist der Server auch als `http://<peer-name>.netbird.selfhosted`
-erreichbar.
-
-- **Update einspielen:** einfach wieder `./deploy.sh` (macht `git pull`,
-  Rebuild, Neustart, Health-Check).
-- **Bind-Adresse erzwingen:** `./deploy.sh -b 127.0.0.1` (nur lokal, z.B.
-  hinter einem Reverse-Proxy für die öffentlichen Domains) oder `-b 0.0.0.0`
-  (alle Interfaces — dann selbst per Firewall absichern). Der Wert landet
-  in `.env` (gitignored), Ports dort über `WEB_PORT`/`APP_PORT` änderbar.
-- **Nach einem Server-Reboot** starten die Container automatisch
-  (`restart: unless-stopped`); kommt NetBird später hoch als Docker,
-  schlagen die ersten Bind-Versuche fehl und Docker wiederholt sie,
-  bis die NetBird-IP da ist.
-
-Die App wird **ohne `config.json`** ausgeliefert — Besucher bekommen die
-leere Login-Maske und melden sich mit `user:server` an (der Homeserver
-braucht offene CORS-Header, Synapse-Standard). Fehlt die Datei, liefert
-nginx bewusst 404 statt des SPA-Fallbacks. Vorkonfigurierte Verteilung
-(mit Zugangsdaten) bleibt Sache von `scripts/install.sh`.
-
-Die Web-App ist eine **PWA**: über HTTPS ausgeliefert ist sie am Handy
-("Zum Home-Bildschirm") und im Desktop-Browser installierbar — eigenes
-Icon, Standalone-Fenster. Der Service Worker (`public/sw.js`) cached
-bewusst konservativ: `index.html`/`config.json` network-first (Updates
-kommen sofort an), nur die content-gehashten `/assets/` cache-first.
-Fürs Installieren
-der PWA aus dem NetBird-Netz heraus gilt: HTTP ohne TLS reicht Browsern
-dafür nicht — entweder später hinter einen TLS-Reverse-Proxy hängen oder
-die App im Browser nutzen.
-
-## Cookies & Tracking
+## Cookies & Reichweitenmessung
 
 **Es werden keine Cookies gesetzt — weder von der Website noch von der
-App — und aktuell gibt es keine Nutzungsstatistik/kein Tracking. Kein
-Cookie-Banner nötig.**
+App. Kein Cookie-Banner nötig.**
 
 - Der Client (`src/matrix.ts`, `src/settings.ts`) speichert Session,
   Einstellungen und den Sync-Cache ausschließlich in `localStorage` und
@@ -113,9 +113,13 @@ Cookie-Banner nötig.**
   (`navigator.storage.persist()` — funktionaler First-Party-Speicher,
   kein Cookie). Matrix-Auth läuft über einen Access-Token im Request-
   Header, nicht über Cookies.
-- Eine self-hosted Nutzungsstatistik (früher Plausible, in diesem Repo)
-  wird als **eigenes Projekt** umgesetzt und ist nicht mehr Teil von
-  Raute Chat.
+- Reichweitenmessung über **Cloudflare Web Analytics**: im Dashboard pro
+  Worker unter *Analytics → Web Analytics* aktivieren. Cookielos,
+  ohne personenbezogene Daten und ohne seitenübergreifendes Tracking —
+  im Repo steht dafür kein Zeilchen Code. Der frühere eigene Collector
+  (`stats/collector.py`, Python + SQLite) ist entfallen: dort laufen nur
+  statische Dateien, ein dauerhaft laufender Prozess ist dort nicht
+  vorgesehen.
 
 ## Impressum & security.txt
 
@@ -126,9 +130,9 @@ Cookie-Banner nötig.**
   öffentlichen Go-live ausfüllen**, dann laut Kommentaren im Quelltext
   `noindex` und den Warnbanner entfernen. Verlinkt aus dem Footer von
   `website/index.html` und `website/docs/index.html`.
-- **`website/.well-known/security.txt`** (RFC 9116) — fertig,
+- **`website/security.txt`** (RFC 9116) — fertig,
   `Contact: mailto:kontakt@raute.chat`, `Expires` jährlich erneuern.
-  `/security.txt` (Alt-Pfad) leitet per nginx dorthin um.
+  Ausgeliefert auch unter `/.well-known/security.txt` (siehe oben).
 - `kontakt@raute.chat` muss real existieren (Weiterleitung reicht) —
   bislang nur als Adresse in beiden Dateien hinterlegt, noch keine
   Mailbox/DNS-Eintrag dafür eingerichtet.
@@ -141,15 +145,23 @@ gerade laufende Sitzung geladen hat (Vergleich gegen `version.json`,
 das `vite build` bei jedem Build mit der aktuellen `package.json`-
 Version neu schreibt — Mechanismus: `src/update.ts`, gepollt beim
 Start, danach alle 20 Minuten und beim Zurückkehren in den Tab). Sinnvoll,
-weil Chat-Sitzungen oft tagelang offen bleiben, ohne dass ein `git pull`
-auf dem Server bemerkt würde.
+weil Chat-Sitzungen oft tagelang offen bleiben, ohne dass ein Deploy
+bemerkt würde.
+
+Damit das funktioniert, **muss `version.json` ungecacht ausgeliefert
+werden** — dafür sorgt der `no-cache`-Eintrag in `public/_headers`.
 
 ## Updates einspielen
 
-Der Client hat keinen Auto-Updater. Nach Änderungen:
+Push auf `main` genügt: Cloudflare baut und veröffentlicht beide
+Projekte automatisch. Nutzer mit offener Sitzung sehen den
+Update-Hinweis oben binnen 20 Minuten.
 
-- **Server (Web + Website/Docs)**: auf dem Server
-  `./deploy.sh` — zieht git, baut die Container neu und prüft die
-  Erreichbarkeit. Nutzer mit offener Sitzung sehen den Update-Hinweis
-  oben binnen 20 Minuten.
-- **Web manuell**: `npm run build`, `dist/` neu ausliefern (config.json bleibt).
+Vor dem Push lokal prüfen:
+
+```sh
+npm run build     # tsc --noEmit + vite build — muss fehlerfrei durchlaufen
+```
+
+Rollback: im Dashboard des Workers unter *Deployments* ein früheres Deployment
+auf „Rollback to this deployment" setzen.

@@ -1,0 +1,28 @@
+# Cloudflare — Caching-Regeln für die Web-App (landet über public/ im
+# Build-Output dist/ und wird dort als Teil der statischen Assets ausgewertet).
+# Grundregel: von Vite content-gehashte Assets ewig cachen, alles
+# andere gar nicht — so greifen Updates sofort, ohne dass der Service Worker
+# oder der Update-Hinweis (version.json) an einer alten Kopie klebt.
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Der Service Worker darf nie aus dem Cache kommen, sonst bleibt ein Update
+# hängen, bis der Browser ihn von sich aus erneuert.
+/sw.js
+  Cache-Control: no-cache
+
+# Pollt src/update.ts für den Update-Hinweis — muss immer frisch sein.
+/version.json
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+# Konservative Header für die gesamte Seite. Bewusst KEINE CSP: die App
+# verbindet sich zu einem beliebigen Homeserver, lädt Medien als blob: und
+# führt die Krypto-WASM aus — eine sinnvolle CSP müsste das alles erlauben
+# und wäre damit kaum noch eine Einschränkung.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

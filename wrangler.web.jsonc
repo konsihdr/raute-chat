@@ -1,0 +1,16 @@
+// Landing Page + Docs + Impressum (raute.chat) — Cloudflare Worker mit
+// statischen Assets. Kein Build-Schritt: website/ ist fertiges HTML.
+//
+// website/_redirects wird automatisch ausgewertet (liefert security.txt
+// unter dem von RFC 9116 verlangten /.well-known/-Pfad aus).
+//
+// Deploy-Kommando im Dashboard:
+//   npx wrangler deploy -c wrangler.web.jsonc            (Production)
+//   npx wrangler versions upload -c wrangler.web.jsonc   (Preview-Branches)
+{
+  "name": "raute-chat-web",
+  "compatibility_date": "2026-08-13",
+  "assets": {
+    "directory": "./website"
+  }
+}
