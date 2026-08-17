@@ -121,21 +121,6 @@ App. Kein Cookie-Banner nötig.**
   statische Dateien, ein dauerhaft laufender Prozess ist dort nicht
   vorgesehen.
 
-## Impressum & security.txt
-
-- **`website/impressum/index.html`** — Gerüst nach § 5 DDG steht
-  (Haftungsausschluss, Kontakt-E-Mail `kontakt@raute.chat`), aber Name
-  und ladungsfähige Anschrift sind noch `[Platzhalter]` (deutlich als
-  solche markiert, Seite steht bis dahin auf `noindex`). **Vor dem
-  öffentlichen Go-live ausfüllen**, dann laut Kommentaren im Quelltext
-  `noindex` und den Warnbanner entfernen. Verlinkt aus dem Footer von
-  `website/index.html` und `website/docs/index.html`.
-- **`website/security.txt`** (RFC 9116) — fertig,
-  `Contact: mailto:kontakt@raute.chat`, `Expires` jährlich erneuern.
-  Ausgeliefert auch unter `/.well-known/security.txt` (siehe oben).
-- `kontakt@raute.chat` muss real existieren (Weiterleitung reicht) —
-  bislang nur als Adresse in beiden Dateien hinterlegt, noch keine
-  Mailbox/DNS-Eintrag dafür eingerichtet.
 
 ## Update-Hinweis in der App
 
